@@ -3,12 +3,6 @@ import { renderHook, RenderHookResult } from '@testing-library/react';
 import { $Number } from './dataTypes';
 import { useLocalStorageState } from './useLocalStorageState';
 
-// function getRandomInt(min: number, max: number) {
-//   return Math.floor(
-//     Math.random() * (Math.floor(max) - Math.ceil(min + 1)) + Math.ceil(min + 1),
-//   );
-// }
-
 describe('useLocalStorageState', () => {
   let key = String(Math.random());
   let storage: ReturnType<typeof createMockStorage>;
@@ -17,23 +11,6 @@ describe('useLocalStorageState', () => {
     ReturnType<typeof useLocalStorageState<any>>,
     Parameters<typeof useLocalStorageState<any>>
   >;
-
-  // const initState = () => {
-  //   const newState = {
-  //     paramA: getRandomInt(0, 100),
-  //     paramB: getRandomInt(0, 100),
-  //   };
-
-  //   act(() => {
-  //     hookResult.result.current[1](newState);
-  //   });
-
-  //   act(() => {
-  //     jest.runAllTimers();
-  //   });
-
-  //   return newState;
-  // };
 
   beforeAll(() => {
     storage = createMockStorage();

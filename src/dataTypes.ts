@@ -27,8 +27,11 @@ export const $String = createDataTypeCtr<string>((options) => {
 
   return {
     serialize: String,
-    deserialize: (serializedValue) =>
-      serializedValue ? serializedValue : null,
+    deserialize: (serializedValue) => {
+      if (serializedValue === 'null') return null;
+
+      return serializedValue ? serializedValue : null;
+    },
   };
 });
 
