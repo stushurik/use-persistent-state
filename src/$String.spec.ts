@@ -1,12 +1,6 @@
-import { act, renderHook, RenderHookResult } from '@testing-library/react';
-
 import { $String } from './dataTypes';
-import { Storage } from './types';
-import { usePersistentState } from './usePersistentState';
 
-import { createMockStorage } from './usePersistentState.spec';
-
-describe.only('$String', () => {
+describe('$String', () => {
   describe('null deserialization', () => {
     it('should deserialize null string as null if default value is not provided', () => {
       const stringDataType = $String();
