@@ -6,6 +6,7 @@ export {
   $NumberArray,
   createDataTypeCtr,
 } from './dataTypes';
+export { usePersistentState } from './usePersistentState';
 export {
   useSearchParamsState,
   getPersistedValues as getPersistedSearchParams,
@@ -21,3 +22,4 @@ export {
   type SchemaFromData,
   type InferFromSchema,
 } from './types';
+export { getValues, serialize } from './utils';
