@@ -2,11 +2,12 @@
   "name": "@sasha.p/use-persistent-state",
   "version": "1.0.5",
   "description": "set of hooks and tools that have useState-like semantic but allows to persist state in various storage",
-  "main": "dist/use-persistent-state.umd.js",
-  "module": "use-persistent-state.es.js",
-  "types": "dist/index.ts",
+  "main": "./dist/use-persistent-state.umd.js",
+  "module": "./dist/use-persistent-state.es.js",
+  "types": "./dist/index.d.ts",
   "exports": {
     ".": {
+      "types": "./dist/index.d.ts",
       "import": "./dist/use-persistent-state.es.js",
       "require": "./dist/use-persistent-state.umd.js"
     }
