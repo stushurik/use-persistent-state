@@ -88,6 +88,11 @@ export function getPersistedValues<
   return getValues<T>(schema, { get: (schemaKey) => parsed[schemaKey] });
 }
 
+export function persistValues<S extends Record<string, DataType<any, unknown>>>(
+  schema: S,
+  data: InferFromSchema<S>,
+  { key }: { key: string },
+): void;
 export function persistValues<T extends object>(
   schema: SchemaFromData<T>,
   data: T,
