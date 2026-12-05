@@ -61,43 +61,85 @@ export const $StringArray = createDataTypeCtr<string[], { delimiter?: string }>(
   },
 );
 
+/** Parses a number; `null` for missing or non-numeric input (e.g. `?page=abc`). */
+const parseNumber = (serializedValue?: string | null) => {
+  const value = serializedValue ? parseFloat(serializedValue) : NaN;
+
+  return Number.isNaN(value) ? null : value;
+};
+
+export type NumberArrayOptions = {
+  /**
+   * What to do when some items are not numbers (`parseItem` returns `NaN`):
+   * - `'fallback'` (default): treat the whole value as missing, i.e. return
+   *   the default value or `null`;
+   * - `'skip'`: drop the invalid items and keep the rest; if no valid items
+   *   are left, fall back as above.
+   */
+  invalidItems?: 'fallback' | 'skip';
+  /** Parses a single item; return `NaN` for invalid input. Defaults to `parseFloat`. */
+  parseItem?: (item: string) => number;
+};
+
+/** Parses a comma-separated list of numbers; `null` if there is no usable value. */
+const parseNumbers = (
+  serializedValue: string | null | undefined,
+  { invalidItems = 'fallback', parseItem = parseFloat }: NumberArrayOptions,
+) => {
+  if (!serializedValue) return null;
+
+  const values = serializedValue.split(',').map((item) => parseItem(item));
+
+  if (invalidItems === 'skip') {
+    const validValues = values.filter((value) => !Number.isNaN(value));
+
+    return validValues.length ? validValues : null;
+  }
+
+  return values.some(Number.isNaN) ? null : values;
+};
+
 export const $Number = createDataTypeCtr<number>((options) => {
   if (options?.defaultValue !== undefined) {
     return {
       serialize: String,
       deserialize: (serializedValue) =>
-        serializedValue ? parseFloat(serializedValue) : options.defaultValue,
+        parseNumber(serializedValue) ?? options.defaultValue,
     };
   }
 
   return {
     serialize: String,
-    deserialize: (serializedValue) =>
-      serializedValue ? parseFloat(serializedValue) : null,
+    deserialize: parseNumber,
   };
 });
 
-export const $NumberArray = createDataTypeCtr<number[]>((options) => {
-  const serialize = (value: number[]) => {
-    return value.join();
-  };
+export const $NumberArray = createDataTypeCtr<number[], NumberArrayOptions>(
+  (options) => {
+    const serialize = (value: number[]) => {
+      return value.join();
+    };
 
-  if (options?.defaultValue !== undefined) {
+    const parseOptions: NumberArrayOptions = {
+      invalidItems: options?.invalidItems,
+      parseItem: options?.parseItem,
+    };
+
+    if (options?.defaultValue !== undefined) {
+      return {
+        serialize,
+        deserialize: (serializedValue) =>
+          parseNumbers(serializedValue, parseOptions) ?? options.defaultValue,
+      };
+    }
+
     return {
       serialize,
       deserialize: (serializedValue) =>
-        serializedValue
-          ? serializedValue.split(',').map(parseFloat)
-          : options.defaultValue,
+        parseNumbers(serializedValue, parseOptions),
     };
-  }
-
-  return {
-    serialize,
-    deserialize: (serializedValue) =>
-      serializedValue ? serializedValue.split(',') : null,
-  };
-});
+  },
+);
 
 export const $Boolean = createDataTypeCtr<boolean>((options) => {
   if (options?.defaultValue !== undefined) {

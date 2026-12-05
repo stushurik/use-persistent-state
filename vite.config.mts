@@ -4,7 +4,13 @@ import react from '@vitejs/plugin-react';
 import dts from 'vite-plugin-dts';
 
 export default defineConfig({
-  plugins: [react(), dts({ insertTypesEntry: true })],
+  plugins: [
+    react(),
+    dts({
+      insertTypesEntry: true,
+      exclude: ['src/**/*.spec.ts', 'src/**/*.spec.tsx'],
+    }),
+  ],
   build: {
     outDir: 'dist',
     lib: {
@@ -13,7 +19,7 @@ export default defineConfig({
       fileName: (format) => `use-persistent-state.${format}.js`,
     },
     rollupOptions: {
-      external: ['react', 'react-dom', 'react-router', 'react-router-dom'],
+      external: ['react', 'react-dom'],
       output: {
         globals: {
           react: 'React',
