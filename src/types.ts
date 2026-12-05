@@ -1,15 +1,52 @@
 import type { DataTypeContext } from './emptyValues';
 
+/**
+ * Read side of a storage backend. `get` returns the serialized value of one
+ * schema field, or `null` if it has none.
+ *
+ * `Key` defaults to `string`. The hooks narrow it to the schema's field names
+ * (see `usePersistentState`), so a custom storage gets a `get(key)` whose
+ * `key` is typed as `'page' | 'filter'` rather than any string.
+ */
 export interface ReadonlyStorage<Key = string> {
   get(key: Key): string | null;
 }
 
+/**
+ * A storage backend: per-field reads (`get`) and a write of all fields at once
+ * (`save`). `save` receives the output of `serialize()`, i.e.
+ * `Record<field, string | undefined>`. It's typed as `object` so that adapters
+ * can declare a narrower parameter type: method parameters are checked
+ * bivariantly, so `save(data: Record<string, string | undefined>)` is
+ * accepted.
+ */
 export interface Storage<Key = string> extends ReadonlyStorage<Key> {
   save(data: object): void;
 }
 
+/**
+ * How a single field is converted to and from a string.
+ *
+ * - `T`: the value type (`number` for `$Number`).
+ * - `D`: the fallback returned when there is no stored value. It's `null` for
+ *   data types created without `defaultValue` and `T` for those created with
+ *   one, so `DataType<number, null>` describes a `number | null` field and
+ *   `DataType<number, number>` a `number` field (see `createDataTypeCtr`).
+ *
+ * `serialize` takes `NonNullable<T>`: missing values (`null` / `undefined`)
+ * are never passed to it, because `serialize()` in utils leaves them out.
+ *
+ * `context` carries the `emptyValues` mode. The hooks and helpers always pass
+ * it; it's optional so that data types written before it existed (taking one
+ * parameter) still fit, and so that calling a data type directly defaults to
+ * the legacy behaviour.
+ *
+ * Both members use method syntax on purpose. Method parameters are checked
+ * bivariantly, which is what lets a `DataType<string, null>` (from `$String()`)
+ * be assigned where a `DataType<string | null, string | null>` is expected
+ * (see `SchemaFromData`).
+ */
 export type DataType<T, D = null> = {
-  // `context` is passed by the hooks and helpers; custom data types may ignore it
   serialize(value: NonNullable<T>, context?: DataTypeContext): string;
   deserialize(
     serializedValue?: string | null | undefined,
@@ -17,10 +54,38 @@ export type DataType<T, D = null> = {
   ): T | D;
 };
 
+/**
+ * Data shape → schema: the schema type that describes an existing data type.
+ *
+ * Every field `K` must be a `DataType<T[K], T[K]>`, i.e. the value **and**
+ * the fallback must both fit `T[K]`. That's what makes nullability checkable:
+ * - `{ q: string | null }` accepts `$String()` (`DataType<string, null>`),
+ *   since `null` fits `string | null`;
+ * - `{ q: string }` rejects `$String()`, since its fallback `null` doesn't fit
+ *   `string`. A non-nullable field needs a `defaultValue`.
+ *
+ * It's a homomorphic mapped type (`[K in keyof T]`), so TypeScript can also run
+ * it backwards: when a function takes `schema: SchemaFromData<T>`, `T` is
+ * inferred from the schema object by "reverse mapping" each property. A field
+ * typed `DataType<U, D>` is inferred as `U | D`. The hooks rely on this to
+ * infer their state type (see `usePersistentState`).
+ */
 export type SchemaFromData<T extends object> = {
   [K in keyof T]: DataType<T[K], T[K]>;
 };
 
+/**
+ * Schema → data shape: the value type a schema produces.
+ *
+ * For each field, `infer` extracts the value type `U` and the fallback `D`
+ * from its `DataType` and returns `U | D`:
+ * `{ page: $Number({ defaultValue: 1 }), filter: $String() }` gives
+ * `{ page: number; filter: string | null }`.
+ *
+ * The `never` branch is unreachable, because the constraint already requires
+ * every field to be a `DataType`. The constraint uses `unknown` as the
+ * fallback so that any `D` is accepted.
+ */
 export type InferFromSchema<S extends Record<string, DataType<any, unknown>>> =
   {
     [K in keyof S]: S[K] extends DataType<infer U, infer D> ? U | D : never;
