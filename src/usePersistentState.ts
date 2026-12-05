@@ -3,9 +3,21 @@ import { useCallback, useRef, useState } from 'react';
 import { DataType, SchemaFromData, InferFromSchema, Storage } from './types';
 import { getValues, serialize } from './utils';
 
+// `Partial<T>` because an update may leave fields out. Fields that are left
+// out are reset to their defaults, not kept (see `setData` below).
 type Update<T> = Partial<T> | ((params: T) => Partial<T>);
 type UpdateCallback<T> = (upd: Update<T>) => void;
 
+/**
+ * Backend-agnostic `useState`-like hook. The state type is inferred from the
+ * schema: `{ page: $Number({ defaultValue: 1 }), filter: $String() }` gives
+ * `{ page: number; filter: string | null }`.
+ */
+// Public overload. `T` is inferred by reverse-mapping `SchemaFromData<T>`
+// (see types.ts). `Extract<keyof T, string>` narrows the storage's `get(key)`
+// to the schema's field names; `Extract` drops `number`/`symbol` keys, since
+// storage keys are strings. The second signature is the implementation one
+// (see the overload pattern note in utils.ts).
 export function usePersistentState<T extends object>(
   schema: SchemaFromData<T>,
   { get, save }: Storage<Extract<keyof T, string>>,
@@ -20,6 +32,7 @@ export function usePersistentState<
   const schemaId = Object.keys(schema).join();
 
   const [data, __setData] = useState(() => {
+    // Object.keys() returns string[], so keys are cast back to `keyof T`
     return Object.keys(schema).reduce((acc, key) => {
       const serializedDataChunk = get(key as keyof T);
 
@@ -42,6 +55,8 @@ export function usePersistentState<
         const partialParamsAfterUpdate =
           typeof update === 'function' ? update(old) : update;
 
+        // a storage that returns nothing yields the defaults; the update is
+        // spread over them, so fields missing from the update get defaults
         const data = {
           ...getValues<T>(schema, { get: () => null }),
           ...partialParamsAfterUpdate,

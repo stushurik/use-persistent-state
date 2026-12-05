@@ -5,6 +5,12 @@ import { DataType, SchemaFromData, InferFromSchema } from './types';
 import { usePersistentState } from './usePersistentState';
 import { getValues, serialize } from './utils';
 
+/** Persists the state as one JSON object under `key` in localStorage. */
+// `ReturnType<typeof usePersistentState<T>>` uses an instantiation expression
+// (TS 4.7+): `usePersistentState<T>` fixes the hook's generic to this `T`, so
+// the return type is exactly `[T, UpdateCallback<T>]` without exporting
+// `UpdateCallback`. The implementation signature below uses the
+// non-instantiated form; it isn't visible to callers.
 export function useLocalStorageState<T extends object>(
   schema: SchemaFromData<T>,
   { key }: { key: string },
@@ -41,6 +47,10 @@ export function useLocalStorageState<
   });
 }
 
+// A property assigned to a function declaration is an "expando" property:
+// TypeScript (3.1+) types it automatically and emits it in the .d.ts as a
+// namespace merged with the function, so `useLocalStorageState.RESET_VALUE`
+// is part of the public types without a separate declaration.
 useLocalStorageState.RESET_VALUE = {};
 
 /**
@@ -88,6 +98,8 @@ export function getPersistedValues<
   return getValues<T>(schema, { get: (schemaKey) => parsed[schemaKey] });
 }
 
+// Schema-driven overload first, so that `data` is checked against the schema
+// (see `serialize` in utils.ts for why the order matters).
 export function persistValues<S extends Record<string, DataType<any, unknown>>>(
   schema: S,
   data: InferFromSchema<S>,
