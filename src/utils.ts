@@ -39,7 +39,9 @@ export function serialize<
     (acc, key) => ({
       ...acc,
       [key]:
-        data[key] !== undefined ? schema[key].serialize(data[key]) : undefined,
+        data[key] !== undefined && data[key] !== null
+          ? schema[key].serialize(data[key])
+          : undefined,
     }),
     {} as Record<keyof T, string | undefined>,
   );
