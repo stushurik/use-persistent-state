@@ -1,3 +1,5 @@
+import type { DataTypeContext } from './emptyValues';
+
 export interface ReadonlyStorage<Key = string> {
   get(key: Key): string | null;
 }
@@ -7,8 +9,12 @@ export interface Storage<Key = string> extends ReadonlyStorage<Key> {
 }
 
 export type DataType<T, D = null> = {
-  serialize(value: NonNullable<T>): string;
-  deserialize(serializedValue?: string | null | undefined): T | D;
+  // `context` is passed by the hooks and helpers; custom data types may ignore it
+  serialize(value: NonNullable<T>, context?: DataTypeContext): string;
+  deserialize(
+    serializedValue?: string | null | undefined,
+    context?: DataTypeContext,
+  ): T | D;
 };
 
 export type SchemaFromData<T extends object> = {

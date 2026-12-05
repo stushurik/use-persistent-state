@@ -1,21 +1,30 @@
 import { useCallback, useState } from 'react';
 
+import {
+  EmptyValuesOption,
+  isPreserve,
+  resolveEmptyValues,
+} from './emptyValues';
 import { isBrowser } from './environment';
 import { DataType, SchemaFromData, InferFromSchema } from './types';
 import { usePersistentState } from './usePersistentState';
 import { getValues, serialize } from './utils';
 
+type LocalStorageOptions = { key: string } & EmptyValuesOption;
+
 export function useLocalStorageState<T extends object>(
   schema: SchemaFromData<T>,
-  { key }: { key: string },
+  options: LocalStorageOptions,
 ): ReturnType<typeof usePersistentState<T>>;
 export function useLocalStorageState<
   S extends Record<string, DataType<any, unknown>>,
   T extends InferFromSchema<S> = InferFromSchema<S>,
 >(
   schema: S & { [K in keyof T]: DataType<T[K], unknown> },
-  { key }: { key: string },
+  { key, emptyValues: emptyValuesOption }: LocalStorageOptions,
 ): ReturnType<typeof usePersistentState> {
+  const emptyValues = resolveEmptyValues(emptyValuesOption);
+
   const [parsed, setParsed] = useState<Record<keyof T, string | undefined>>(
     () =>
       readFromLocalStorage(key) ??
@@ -23,8 +32,8 @@ export function useLocalStorageState<
   );
 
   const get = useCallback(
-    (key: keyof T) => (parsed[key] ? String(parsed[key]) : null),
-    [parsed],
+    (key: keyof T) => readField(parsed, key, emptyValues === 'preserve'),
+    [parsed, emptyValues],
   );
 
   const save = useCallback(
@@ -35,10 +44,28 @@ export function useLocalStorageState<
     [setParsed, key],
   );
 
-  return usePersistentState(schema, {
-    get,
-    save,
-  });
+  return usePersistentState(
+    schema,
+    {
+      get,
+      save,
+    },
+    { emptyValues },
+  );
+}
+
+/** One field of the stored object; `''` counts as missing in the legacy mode. */
+function readField(
+  parsed: Record<PropertyKey, unknown>,
+  key: PropertyKey,
+  preserve: boolean,
+): string | null {
+  const value = parsed[key];
+
+  if (preserve)
+    return value === null || value === undefined ? null : String(value);
+
+  return value ? String(value) : null;
 }
 
 useLocalStorageState.RESET_VALUE = {};
@@ -77,26 +104,37 @@ function writeToLocalStorage(key: string, data: object) {
 
 export function getPersistedValues<T extends object>(
   schema: SchemaFromData<T>,
-  { key }: { key: string },
+  options: LocalStorageOptions,
 ): T;
 export function getPersistedValues<
   S extends Record<string, DataType<any>>,
   T extends InferFromSchema<S> = InferFromSchema<S>,
->(schema: S & { [K in keyof T]: DataType<T[K]> }, { key }: { key: string }): T {
+>(
+  schema: S & { [K in keyof T]: DataType<T[K]> },
+  { key, emptyValues }: LocalStorageOptions,
+): T {
   const parsed = readFromLocalStorage(key) ?? {};
+  const mode = resolveEmptyValues(emptyValues);
 
-  return getValues<T>(schema, { get: (schemaKey) => parsed[schemaKey] });
+  return getValues<T>(
+    schema,
+    {
+      get: (schemaKey) =>
+        readField(parsed, schemaKey, isPreserve({ emptyValues: mode })),
+    },
+    { emptyValues: mode },
+  );
 }
 
 export function persistValues<S extends Record<string, DataType<any, unknown>>>(
   schema: S,
   data: InferFromSchema<S>,
-  { key }: { key: string },
+  options: LocalStorageOptions,
 ): void;
 export function persistValues<T extends object>(
   schema: SchemaFromData<T>,
   data: T,
-  { key }: { key: string },
+  options: LocalStorageOptions,
 ): void;
 export function persistValues<
   S extends Record<string, DataType<any>>,
@@ -104,7 +142,7 @@ export function persistValues<
 >(
   schema: S & { [K in keyof T]: DataType<T[K]> },
   data: T,
-  { key }: { key: string },
+  { key, emptyValues }: LocalStorageOptions,
 ): void {
-  writeToLocalStorage(key, serialize<T>(schema, data));
+  writeToLocalStorage(key, serialize<T>(schema, data, { emptyValues }));
 }

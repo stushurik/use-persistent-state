@@ -1,3 +1,4 @@
+import { DataTypeContext, isPreserve } from './emptyValues';
 import { DataType } from './types';
 
 export const createDataTypeCtr = <T, ExtraOptions extends object = {}>(
@@ -22,14 +23,20 @@ export const $String = createDataTypeCtr<string>((options) => {
   if (options?.defaultValue !== undefined) {
     return {
       serialize: String,
-      deserialize: (serializedValue) =>
-        serializedValue ? serializedValue : options.defaultValue,
+      deserialize: (serializedValue, context) => {
+        if (isPreserve(context)) return serializedValue ?? options.defaultValue;
+
+        return serializedValue ? serializedValue : options.defaultValue;
+      },
     };
   }
 
   return {
     serialize: String,
-    deserialize: (serializedValue) => {
+    deserialize: (serializedValue, context) => {
+      if (isPreserve(context)) return serializedValue ?? null;
+
+      // legacy: older versions stored missing values as the string "null"
       if (serializedValue === 'null') return null;
 
       return serializedValue ? serializedValue : null;
@@ -37,28 +44,75 @@ export const $String = createDataTypeCtr<string>((options) => {
   };
 });
 
+// 'preserve' mode encoding of arrays that a plain join can't represent
+const EMPTY_ARRAY = '[]';
+const ARRAY_OF_EMPTY_STRING = "['']";
+// prefixed to joined values that would otherwise be read as one of the above
+const ESCAPE = '\\';
+
+const serializeStringArray = (
+  value: string[],
+  delimiter: string,
+  context?: DataTypeContext,
+) => {
+  const joined = value.join(delimiter);
+
+  if (!isPreserve(context)) return joined;
+  if (value.length === 0) return EMPTY_ARRAY;
+  if (value.length === 1 && value[0] === '') return ARRAY_OF_EMPTY_STRING;
+
+  const needsEscape =
+    joined === EMPTY_ARRAY ||
+    joined === ARRAY_OF_EMPTY_STRING ||
+    joined.startsWith(ESCAPE);
+
+  return needsEscape ? `${ESCAPE}${joined}` : joined;
+};
+
+/** `null` means "no value": the caller falls back to the default. */
+const deserializeStringArray = (
+  serializedValue: string | null | undefined,
+  delimiter: string,
+  context?: DataTypeContext,
+): string[] | null => {
+  if (!isPreserve(context)) {
+    return serializedValue ? serializedValue.split(delimiter) : null;
+  }
+
+  if (serializedValue === null || serializedValue === undefined) return null;
+  // '' is how the legacy mode stores an empty array
+  if (serializedValue === '' || serializedValue === EMPTY_ARRAY) return [];
+  if (serializedValue === ARRAY_OF_EMPTY_STRING) return [''];
+
+  const joined = serializedValue.startsWith(ESCAPE)
+    ? serializedValue.slice(ESCAPE.length)
+    : serializedValue;
+
+  return joined.split(delimiter);
+};
+
 const defaultDelimiter = '*___delimiter___*';
 
 export const $StringArray = createDataTypeCtr<string[], { delimiter?: string }>(
   (options) => {
     const delimiter = options?.delimiter ?? defaultDelimiter;
 
-    const serialize = (value: string[]) => value.join(delimiter);
+    const serialize = (value: string[], context?: DataTypeContext) =>
+      serializeStringArray(value, delimiter, context);
 
     if (options?.defaultValue !== undefined) {
       return {
         serialize,
-        deserialize: (serializedValue) =>
-          serializedValue
-            ? serializedValue.split(delimiter)
-            : options.defaultValue,
+        deserialize: (serializedValue, context) =>
+          deserializeStringArray(serializedValue, delimiter, context) ??
+          options.defaultValue,
       };
     }
 
     return {
       serialize,
-      deserialize: (serializedValue) =>
-        serializedValue ? serializedValue.split(delimiter) : null,
+      deserialize: (serializedValue, context) =>
+        deserializeStringArray(serializedValue, delimiter, context),
     };
   },
 );
@@ -87,7 +141,13 @@ export type NumberArrayOptions = {
 const parseNumbers = (
   serializedValue: string | null | undefined,
   { invalidItems = 'fallback', parseItem = parseFloat }: NumberArrayOptions,
+  context?: DataTypeContext,
 ) => {
+  if (isPreserve(context)) {
+    // '' is how the legacy mode stores an empty array
+    if (serializedValue === '' || serializedValue === EMPTY_ARRAY) return [];
+  }
+
   if (!serializedValue) return null;
 
   const values = serializedValue.split(',').map((item) => parseItem(item));
@@ -118,9 +178,9 @@ export const $Number = createDataTypeCtr<number>((options) => {
 
 export const $NumberArray = createDataTypeCtr<number[], NumberArrayOptions>(
   (options) => {
-    const serialize = (value: number[]) => {
-      return value.join();
-    };
+    // numbers never produce '' or '[]', so only the empty array needs encoding
+    const serialize = (value: number[], context?: DataTypeContext) =>
+      isPreserve(context) && value.length === 0 ? EMPTY_ARRAY : value.join();
 
     const parseOptions: NumberArrayOptions = {
       invalidItems: options?.invalidItems,
@@ -130,15 +190,16 @@ export const $NumberArray = createDataTypeCtr<number[], NumberArrayOptions>(
     if (options?.defaultValue !== undefined) {
       return {
         serialize,
-        deserialize: (serializedValue) =>
-          parseNumbers(serializedValue, parseOptions) ?? options.defaultValue,
+        deserialize: (serializedValue, context) =>
+          parseNumbers(serializedValue, parseOptions, context) ??
+          options.defaultValue,
       };
     }
 
     return {
       serialize,
-      deserialize: (serializedValue) =>
-        parseNumbers(serializedValue, parseOptions),
+      deserialize: (serializedValue, context) =>
+        parseNumbers(serializedValue, parseOptions, context),
     };
   },
 );

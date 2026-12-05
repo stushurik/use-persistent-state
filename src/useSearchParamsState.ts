@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 
+import { EmptyValuesOption, resolveEmptyValues } from './emptyValues';
 import { isBrowser } from './environment';
 import { DataType, SchemaFromData, InferFromSchema } from './types';
 import { usePersistentState } from './usePersistentState';
@@ -10,18 +11,21 @@ import {
 } from './useSearchParams';
 import { getValues, serialize } from './utils';
 
+type SearchParamsOptions = SetQueryOptions & EmptyValuesOption;
+
 export function useSearchParamsState<T extends object>(
   schema: SchemaFromData<T>,
-  options?: SetQueryOptions,
+  options?: SearchParamsOptions,
 ): ReturnType<typeof usePersistentState<T>>;
 export function useSearchParamsState<
   S extends Record<string, DataType<any, unknown>>,
   T extends InferFromSchema<S> = InferFromSchema<S>,
 >(
   schema: S & { [K in keyof T]: DataType<T[K], unknown> },
-  options?: SetQueryOptions,
+  options?: SearchParamsOptions,
 ): ReturnType<typeof usePersistentState> {
   const [searchParams, setSearchParams] = useSearchParams();
+  const emptyValues = resolveEmptyValues(options?.emptyValues);
 
   const save = useCallback(
     (data: Record<keyof T, string | undefined>) => {
@@ -36,48 +40,62 @@ export function useSearchParamsState<
         {},
       );
 
-      // drop empty values: missing and '' both mean "no value" in the URL
+      // drop missing values; in the legacy mode '' also means "no value"
       const nextParams = Object.fromEntries(
-        Object.entries({ ...params, ...data }).filter(([, value]) => value),
+        Object.entries({ ...params, ...data }).filter(([, value]) =>
+          emptyValues === 'preserve' ? value !== undefined : value,
+        ),
       );
 
-      setSearchParams(nextParams, options);
+      setSearchParams(nextParams, { replace: options?.replace });
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [setSearchParams],
+    [setSearchParams, emptyValues],
   );
 
-  return usePersistentState(schema, {
-    get: searchParams.get.bind(searchParams),
-    save,
-  });
+  return usePersistentState(
+    schema,
+    {
+      get: searchParams.get.bind(searchParams),
+      save,
+    },
+    { emptyValues },
+  );
 }
 
 export function getPersistedValues<T extends object>(
   schema: SchemaFromData<T>,
+  options?: EmptyValuesOption,
 ): T;
 export function getPersistedValues<
   S extends Record<string, DataType<any>>,
   T extends InferFromSchema<S> = InferFromSchema<S>,
->(schema: S & { [K in keyof T]: DataType<T[K]> }): T {
+>(
+  schema: S & { [K in keyof T]: DataType<T[K]> },
+  options?: EmptyValuesOption,
+): T {
   const aUrlSearchParams = new URLSearchParams(
     isBrowser() ? document.location.search : '',
   );
 
-  return getValues<T>(schema, {
-    get: (key) => aUrlSearchParams.get(key as string),
-  });
+  return getValues<T>(
+    schema,
+    {
+      get: (key) => aUrlSearchParams.get(key as string),
+    },
+    options,
+  );
 }
 
 export function persistValues<S extends Record<string, DataType<any, unknown>>>(
   schema: S,
   data: InferFromSchema<S>,
-  options?: SetQueryOptions,
+  options?: SearchParamsOptions,
 ): void;
 export function persistValues<T extends object>(
   schema: SchemaFromData<T>,
   data: T,
-  options?: SetQueryOptions,
+  options?: SearchParamsOptions,
 ): void;
 export function persistValues<
   S extends Record<string, DataType<any>>,
@@ -85,7 +103,9 @@ export function persistValues<
 >(
   schema: S & { [K in keyof T]: DataType<T[K]> },
   data: T,
-  options?: SetQueryOptions,
+  options?: SearchParamsOptions,
 ): void {
-  setURLSearchParams(serialize(schema, data), options);
+  setURLSearchParams(serialize(schema, data, options), {
+    replace: options?.replace,
+  });
 }
