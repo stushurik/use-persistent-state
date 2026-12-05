@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Node ${{ matrix.node }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Check package contents
+        run: |
+          npm pack --dry-run --json > pack.json
+          node -e '
+            const [pkg] = require("./pack.json");
+            const files = pkg.files.map((f) => f.path);
+            console.log(files.join("\n"));
+            const unexpected = files.filter((f) => /\.spec\.|__tests__/.test(f));
+            if (unexpected.length) {
+              console.error("Test files in the package:", unexpected);
+              process.exit(1);
+            }
+            for (const required of ["dist/index.d.ts", "dist/use-persistent-state.es.js", "dist/use-persistent-state.umd.js"]) {
+              if (!files.includes(required)) {
+                console.error("Missing from the package:", required);
+                process.exit(1);
+              }
+            }
+          '
