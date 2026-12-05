@@ -75,14 +75,18 @@ Defines how a single field is persisted:
 
 ```ts
 export type DataType<T, D = null> = {
-  serialize(value: NonNullable<T>): string;
-  deserialize(serializedValue?: string | null | undefined): T | D;
+  serialize(value: NonNullable<T>, context?: DataTypeContext): string;
+  deserialize(
+    serializedValue?: string | null | undefined,
+    context?: DataTypeContext,
+  ): T | D;
 };
 ```
 
 - `T` — runtime type you want to work with
 - `D` — fallback type when there is no value (defaults to `null`)
 - `deserialize` should return either a value of `T` or the fallback `D`
+- `context` — `{ emptyValues }`, passed by the hooks and helpers (see [Empty values](#empty-values)). Custom data types may ignore it.
 
 ### Built-in data types
 
@@ -92,7 +96,7 @@ export type DataType<T, D = null> = {
 | `$Number`      | `number`   | `String(value)`               | —                                         |
 | `$Boolean`     | `boolean`  | `"true"` / `"false"`          | —                                         |
 | `$StringArray` | `string[]` | items joined with a delimiter | `delimiter` (default `*___delimiter___*`) |
-| `$NumberArray` | `number[]` | items joined with `,`         | —                                         |
+| `$NumberArray` | `number[]` | items joined with `,`         | `invalidItems`, `parseItem`               |
 
 Every data type can be created with or without a default value, and the type of the field follows:
 
@@ -100,12 +104,28 @@ Every data type can be created with or without a default value, and the type of 
 const name = $String(); // string | null
 const age = $Number({ defaultValue: 30 }); // number
 const tags = $StringArray({ defaultValue: [], delimiter: ',' }); // string[]
+const ids = $StringArray({ delimiter: ',' }); // string[] | null
 ```
 
-- No options → the value is `null` when nothing is stored
+- No `defaultValue` → the value is `null` when nothing is stored
 - `{ defaultValue }` → the value is `defaultValue` when nothing is stored, and the field is non-nullable
 
-Empty stored values (`''`) count as "nothing stored". So an empty string, and an empty array (stored as `''`), come back as the default or `null`.
+Invalid stored values fall back the same way. For example, `$Number` reads `?page=abc` as the default (or `null`), not `NaN`. Parsing stays lenient: `'12abc'` reads as `12`.
+
+`$NumberArray` options:
+
+```ts
+$NumberArray({
+  defaultValue: [],
+  // 'fallback' (default): if any item is not a number, the whole value falls back
+  // 'skip': invalid items are dropped; falls back only if no valid item is left
+  invalidItems: 'skip',
+  // parses one item; return NaN for invalid input (default: parseFloat)
+  parseItem: (item) => parseInt(item, 16),
+});
+```
+
+How empty values (`''`, `[]`) are stored and read depends on the `emptyValues` option (see [Empty values](#empty-values)).
 
 ### Custom data types
 
@@ -123,6 +143,8 @@ export const $Date = createDataTypeCtr<Date>((options) => ({
 const createdAt = $Date(); // Date | null
 const since = $Date({ defaultValue: new Date(0) }); // Date
 ```
+
+Use the optional `context` argument (`context?.emptyValues`) if your type should behave differently in the `'preserve'` [empty values](#empty-values) mode.
 
 A second type parameter declares extra options, passed to your implementation together with `defaultValue`:
 
@@ -179,6 +201,10 @@ const filtersSchema: SchemaFromData<Filters> = {
 
 All hooks return a `useState`-like tuple `[state, setState]`. The state is read from the storage when the component mounts. Every `setState` call writes the full state back to the storage.
 
+If the storage can't be read (corrupted JSON in localStorage, storage disabled, quota exceeded), the hooks fall back to defaults and keep working with the in-memory state.
+
+All hooks accept the [`emptyValues`](#empty-values) option.
+
 ### Updating state
 
 `setState` accepts an object or a function of the previous state:
@@ -234,8 +260,8 @@ state.page; // 1, or 3 for ?page=3
 setState((prev) => ({ ...prev, page: 2 })); // URL becomes ?page=2
 ```
 
-- Query params that aren't in the schema are kept.
-- Empty values are removed from the URL.
+- Query params that aren't in the schema are kept, as are the URL hash and `history.state`.
+- Empty values are removed from the URL, unless you use `emptyValues: 'preserve'`.
 - Each update **pushes** a new history entry by default. Pass `{ replace: true }` to replace the current entry instead:
 
 ```ts
@@ -250,6 +276,9 @@ The backend-agnostic hook that powers the others. Use it with your own storage (
 
 ```ts
 const [state, setState] = usePersistentState(schema, storage);
+const [state, setState] = usePersistentState(schema, storage, {
+  emptyValues: 'preserve',
+});
 ```
 
 ---
@@ -261,9 +290,11 @@ Read or write the same backends outside React, e.g. in loaders, event handlers o
 ```ts
 const schema = {
   page: $Number({ defaultValue: 1 }),
-  filter: $String({ defaultValue: '' }),
+  filter: $String(),
 };
 ```
+
+All of them accept the [`emptyValues`](#empty-values) option, next to `key` / `replace`.
 
 ### localStorage
 
@@ -333,7 +364,7 @@ function Wizard() {
 
 ### Building blocks
 
-`getValues(schema, { get })` and `serialize(schema, data)` are the functions the hooks use internally. They're exported for building your own non-hook helpers:
+`getValues(schema, { get }, options?)` and `serialize(schema, data, options?)` are the functions the hooks use internally. They're exported for building your own non-hook helpers:
 
 ```ts
 import { getValues, serialize } from '@sasha.p/use-persistent-state';
@@ -341,6 +372,44 @@ import { getValues, serialize } from '@sasha.p/use-persistent-state';
 const values = getValues(schema, { get: (field) => myStore.read(field) });
 const serialized = serialize(schema, values); // Record<field, string | undefined>
 ```
+
+---
+
+## Empty values
+
+By default, empty values are treated as missing: `''` read from the storage gives the default (or `null`), empty values aren't written to the URL, and `[]` can't be restored. Pass `emptyValues: 'preserve'` to keep them:
+
+```ts
+useLocalStorageState(schema, { key: 'filters', emptyValues: 'preserve' });
+useSearchParamsState(schema, { emptyValues: 'preserve' });
+usePersistentState(schema, storage, { emptyValues: 'preserve' });
+persistSearchParams(schema, data, { emptyValues: 'preserve' }); // and the other helpers
+```
+
+With `'preserve'`:
+
+| Data type             | Value    | Stored as | Read back as                     |
+| --------------------- | -------- | --------- | -------------------------------- |
+| `$String`             | `''`     | `''`      | `''`                             |
+| `$String`             | `'null'` | `'null'`  | `'null'`                         |
+| `$StringArray`        | `[]`     | `'[]'`    | `[]`                             |
+| `$StringArray`        | `['']`   | `"['']"`  | `['']`                           |
+| `$NumberArray`        | `[]`     | `'[]'`    | `[]`                             |
+| `$Number`, `$Boolean` | —        | —         | `''` gives the default or `null` |
+
+- Only a **missing** value gives the default or `null`.
+- An empty array written in the legacy mode (stored as `''`) is read as `[]`.
+- Arrays whose joined value would look like `'[]'` / `"['']"`, or would start with `\`, are escaped with a leading `\`, so they round-trip too.
+
+> ⚠️ The default mode, `'legacy'`, is **deprecated**. Using it logs a one-time warning in development (not when `NODE_ENV` is `production`). The default will change to `'preserve'` in the next major version.
+>
+> Edge cases when switching an existing storage from `'legacy'` to `'preserve'`, for arrays written in the legacy mode: a first item starting with `\` loses that backslash, and the single-item array `['[]']` reads back as `[]`.
+
+---
+
+## Server-side rendering
+
+The hooks don't access `window` or `localStorage` on the server: they render with defaults, getters return defaults, and writers do nothing. On the client, the first render reads the real storage, so if it differs from the defaults React reports a hydration mismatch for the affected output.
 
 ---
 
@@ -355,11 +424,8 @@ const serialized = serialize(schema, values); // Record<field, string | undefine
 Known limitations of the current version, each tracked in an issue:
 
 - The state is read from the storage only on mount. Browser back/forward and changes of the `key` option aren't picked up ([#6](https://github.com/stushurik/use-persistent-state/issues/6), [#7](https://github.com/stushurik/use-persistent-state/issues/7)).
-- Not SSR-safe: the hooks access `window` / `localStorage` during the first render ([#9](https://github.com/stushurik/use-persistent-state/issues/9)).
 - There's no cross-tab synchronization for localStorage.
-- Empty strings and empty arrays can't be told apart from "no value" ([#12](https://github.com/stushurik/use-persistent-state/issues/12)).
-- TypeScript: `$StringArray`'s `delimiter` (and custom extra options) currently type-check only together with a `defaultValue` ([#22](https://github.com/stushurik/use-persistent-state/issues/22)).
-- TypeScript: `persistToLocalStorage`, `persistSearchParams` and `serialize` reject schemas with nullable fields unless you pass the type explicitly, e.g. `persistSearchParams<InferFromSchema<typeof schema>>(schema, data)` ([#25](https://github.com/stushurik/use-persistent-state/issues/25)).
+- SSR renders defaults, which can cause a hydration mismatch (see [Server-side rendering](#server-side-rendering)).
 
 ---
 
