@@ -1,4 +1,3 @@
-import pickBy from 'lodash.pickby';
 import { useCallback } from 'react';
 
 import { DataType, SchemaFromData, InferFromSchema } from './types';
@@ -36,7 +35,12 @@ export function useSearchParamsState<
         {},
       );
 
-      setSearchParams(pickBy({ ...params, ...data }, Boolean), options);
+      // drop empty values: missing and '' both mean "no value" in the URL
+      const nextParams = Object.fromEntries(
+        Object.entries({ ...params, ...data }).filter(([, value]) => value),
+      );
+
+      setSearchParams(nextParams, options);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [setSearchParams],
