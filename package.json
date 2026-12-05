@@ -73,9 +73,13 @@
     "build": "vite build",
     "test": "jest",
     "lint": "eslint src",
-    "lint:fix": "eslint src --fix"
+    "lint:fix": "eslint src --fix",
+    "typecheck": "tsc --noEmit",
+    "format:check": "prettier --check src",
+    "prepublishOnly": "npm run lint && npm run typecheck && npm test && npm run build"
   },
   "dependencies": {
     "lodash.pickby": "^4.6.0"
-  }
+  },
+  "sideEffects": false
 }
