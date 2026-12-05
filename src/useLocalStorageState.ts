@@ -17,12 +17,9 @@ export function useLocalStorageState<
   { key }: { key: string },
 ): ReturnType<typeof usePersistentState> {
   const [parsed, setParsed] = useState<Record<keyof T, string | undefined>>(
-    () => {
-      return JSON.parse(
-        (isBrowser() ? localStorage.getItem(key) : null) ??
-          JSON.stringify(useLocalStorageState.RESET_VALUE),
-      );
-    },
+    () =>
+      readFromLocalStorage(key) ??
+      JSON.parse(JSON.stringify(useLocalStorageState.RESET_VALUE)),
   );
 
   const get = useCallback(
@@ -33,7 +30,7 @@ export function useLocalStorageState<
   const save = useCallback(
     (data: Record<keyof T, string | undefined>) => {
       setParsed(data);
-      localStorage.setItem(key, JSON.stringify(data));
+      writeToLocalStorage(key, data);
     },
     [setParsed, key],
   );
@@ -46,6 +43,38 @@ export function useLocalStorageState<
 
 useLocalStorageState.RESET_VALUE = {};
 
+/**
+ * Returns the object stored under `key`, or `null` if there is nothing usable:
+ * the key is missing, the value is not a JSON object, or localStorage is
+ * unavailable (disabled storage, sandboxed iframes, ...).
+ */
+function readFromLocalStorage(key: string): Record<string, any> | null {
+  if (!isBrowser()) return null;
+
+  try {
+    const raw = localStorage.getItem(key);
+    const parsed: unknown = raw === null ? null : JSON.parse(raw);
+
+    return parsed !== null &&
+      typeof parsed === 'object' &&
+      !Array.isArray(parsed)
+      ? (parsed as Record<string, any>)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeToLocalStorage(key: string, data: object) {
+  if (!isBrowser()) return;
+
+  try {
+    localStorage.setItem(key, JSON.stringify(data));
+  } catch {
+    // storage is unavailable or full: keep working with the in-memory state
+  }
+}
+
 export function getPersistedValues<T extends object>(
   schema: SchemaFromData<T>,
   { key }: { key: string },
@@ -54,8 +83,7 @@ export function getPersistedValues<
   S extends Record<string, DataType<any>>,
   T extends InferFromSchema<S> = InferFromSchema<S>,
 >(schema: S & { [K in keyof T]: DataType<T[K]> }, { key }: { key: string }): T {
-  const dataInLocalStorage = isBrowser() ? localStorage.getItem(key) : null;
-  const parsed = dataInLocalStorage ? JSON.parse(dataInLocalStorage) : {};
+  const parsed = readFromLocalStorage(key) ?? {};
 
   return getValues<T>(schema, { get: (schemaKey) => parsed[schemaKey] });
 }
@@ -73,7 +101,5 @@ export function persistValues<
   data: T,
   { key }: { key: string },
 ): void {
-  if (!isBrowser()) return;
-
-  localStorage.setItem(key, JSON.stringify(serialize<T>(schema, data)));
+  writeToLocalStorage(key, serialize<T>(schema, data));
 }

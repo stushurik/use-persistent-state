@@ -5,6 +5,7 @@ export {
   $Number,
   $NumberArray,
   createDataTypeCtr,
+  type NumberArrayOptions,
 } from './dataTypes';
 export { usePersistentState } from './usePersistentState';
 export {
