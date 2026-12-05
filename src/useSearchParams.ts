@@ -2,6 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { isBrowser } from './environment';
 
+// Everything setURLSearchParams accepts: a plain object (null/undefined
+// values are dropped, the rest are stringified), a query string with or
+// without "?", or a URLSearchParams instance.
 type QueryInit =
   | Record<string, string | number | boolean | null | undefined>
   | string
