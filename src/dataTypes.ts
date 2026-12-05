@@ -95,7 +95,7 @@ export const $NumberArray = createDataTypeCtr<number[]>((options) => {
   return {
     serialize,
     deserialize: (serializedValue) =>
-      serializedValue ? serializedValue.split(',') : null,
+      serializedValue ? serializedValue.split(',').map(parseFloat) : null,
   };
 });
 
