@@ -10,6 +10,11 @@ import {
 } from './useSearchParams';
 import { getValues, serialize } from './utils';
 
+/** Persists each schema field as its own URL query param. */
+// Same typing as `useLocalStorageState`: a public overload that infers `T`
+// from the schema and returns `ReturnType<typeof usePersistentState<T>>`,
+// plus an implementation signature (see the overload pattern note in
+// utils.ts).
 export function useSearchParamsState<T extends object>(
   schema: SchemaFromData<T>,
   options?: SetQueryOptions,
@@ -69,6 +74,8 @@ export function getPersistedValues<
   });
 }
 
+// Schema-driven overload first, so that `data` is checked against the schema
+// (see `serialize` in utils.ts for why the order matters).
 export function persistValues<S extends Record<string, DataType<any, unknown>>>(
   schema: S,
   data: InferFromSchema<S>,
