@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
+import { isBrowser } from './environment';
+
+// Everything setURLSearchParams accepts: a plain object (null/undefined
+// values are dropped, the rest are stringified), a query string with or
+// without "?", or a URLSearchParams instance.
 type QueryInit =
   | Record<string, string | number | boolean | null | undefined>
   | string
@@ -13,7 +18,9 @@ export function useSearchParams(): [
   URLSearchParams,
   (nextInit: QueryInit, options?: SetQueryOptions) => void,
 ] {
-  const [queryString, setQueryString] = useState(() => window.location.search);
+  const [queryString, setQueryString] = useState(() =>
+    isBrowser() ? window.location.search : '',
+  );
 
   useEffect(() => {
     const onPopState = () => {
@@ -44,6 +51,8 @@ export const setURLSearchParams = (
   nextInit: QueryInit,
   options?: SetQueryOptions,
 ) => {
+  if (!isBrowser()) return '';
+
   let nextParams: string;
 
   if (typeof nextInit === 'string') {
@@ -61,12 +70,16 @@ export const setURLSearchParams = (
     nextParams = `?${params.toString()}`;
   }
 
-  const newUrl = `${window.location.pathname}${nextParams}`;
+  const search = nextParams === '?' ? '' : nextParams;
+  const { pathname, hash } = window.location;
+  const newUrl = `${pathname}${search}${hash}`;
+
+  // keep history.state: routers (React Router, Next.js, ...) store their data there
   if (options?.replace) {
-    window.history.replaceState({}, '', newUrl);
+    window.history.replaceState(window.history.state, '', newUrl);
   } else {
-    window.history.pushState({}, '', newUrl);
+    window.history.pushState(window.history.state, '', newUrl);
   }
 
-  return nextParams;
+  return search;
 };
