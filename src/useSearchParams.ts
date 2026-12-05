@@ -61,12 +61,16 @@ export const setURLSearchParams = (
     nextParams = `?${params.toString()}`;
   }
 
-  const newUrl = `${window.location.pathname}${nextParams}`;
+  const search = nextParams === '?' ? '' : nextParams;
+  const { pathname, hash } = window.location;
+  const newUrl = `${pathname}${search}${hash}`;
+
+  // keep history.state: routers (React Router, Next.js, ...) store their data there
   if (options?.replace) {
-    window.history.replaceState({}, '', newUrl);
+    window.history.replaceState(window.history.state, '', newUrl);
   } else {
-    window.history.pushState({}, '', newUrl);
+    window.history.pushState(window.history.state, '', newUrl);
   }
 
-  return nextParams;
+  return search;
 };
