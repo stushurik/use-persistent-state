@@ -61,19 +61,34 @@ export const $StringArray = createDataTypeCtr<string[], { delimiter?: string }>(
   },
 );
 
+/** Parses a number; `null` for missing or non-numeric input (e.g. `?page=abc`). */
+const parseNumber = (serializedValue?: string | null) => {
+  const value = serializedValue ? parseFloat(serializedValue) : NaN;
+
+  return Number.isNaN(value) ? null : value;
+};
+
+/** Parses a comma-separated list of numbers; `null` if any item is not a number. */
+const parseNumbers = (serializedValue?: string | null) => {
+  if (!serializedValue) return null;
+
+  const values = serializedValue.split(',').map(parseFloat);
+
+  return values.some(Number.isNaN) ? null : values;
+};
+
 export const $Number = createDataTypeCtr<number>((options) => {
   if (options?.defaultValue !== undefined) {
     return {
       serialize: String,
       deserialize: (serializedValue) =>
-        serializedValue ? parseFloat(serializedValue) : options.defaultValue,
+        parseNumber(serializedValue) ?? options.defaultValue,
     };
   }
 
   return {
     serialize: String,
-    deserialize: (serializedValue) =>
-      serializedValue ? parseFloat(serializedValue) : null,
+    deserialize: parseNumber,
   };
 });
 
@@ -86,16 +101,13 @@ export const $NumberArray = createDataTypeCtr<number[]>((options) => {
     return {
       serialize,
       deserialize: (serializedValue) =>
-        serializedValue
-          ? serializedValue.split(',').map(parseFloat)
-          : options.defaultValue,
+        parseNumbers(serializedValue) ?? options.defaultValue,
     };
   }
 
   return {
     serialize,
-    deserialize: (serializedValue) =>
-      serializedValue ? serializedValue.split(',') : null,
+    deserialize: parseNumbers,
   };
 });
 
