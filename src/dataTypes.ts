@@ -3,7 +3,9 @@ import { DataType } from './types';
 export const createDataTypeCtr = <T, ExtraOptions extends object = {}>(
   impl: (options?: { defaultValue?: T } & ExtraOptions) => DataType<T, any>,
 ) => {
-  function $DataType(): DataType<T, null>;
+  function $DataType(
+    options?: { defaultValue?: undefined } & ExtraOptions,
+  ): DataType<T, null>;
   function $DataType(
     options: { defaultValue: T } & ExtraOptions,
   ): DataType<T, T>;
