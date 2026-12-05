@@ -1,6 +1,7 @@
 import pickBy from 'lodash.pickby';
 import { useCallback } from 'react';
 
+import { isBrowser } from './environment';
 import { DataType, SchemaFromData, InferFromSchema } from './types';
 import { usePersistentState } from './usePersistentState';
 import {
@@ -55,7 +56,9 @@ export function getPersistedValues<
   S extends Record<string, DataType<any>>,
   T extends InferFromSchema<S> = InferFromSchema<S>,
 >(schema: S & { [K in keyof T]: DataType<T[K]> }): T {
-  const aUrlSearchParams = new URLSearchParams(document.location.search);
+  const aUrlSearchParams = new URLSearchParams(
+    isBrowser() ? document.location.search : '',
+  );
 
   return getValues<T>(schema, {
     get: (key) => aUrlSearchParams.get(key as string),

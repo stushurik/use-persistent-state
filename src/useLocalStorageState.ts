@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 
+import { isBrowser } from './environment';
 import { DataType, SchemaFromData, InferFromSchema } from './types';
 import { usePersistentState } from './usePersistentState';
 import { getValues, serialize } from './utils';
@@ -18,7 +19,7 @@ export function useLocalStorageState<
   const [parsed, setParsed] = useState<Record<keyof T, string | undefined>>(
     () => {
       return JSON.parse(
-        localStorage.getItem(key) ??
+        (isBrowser() ? localStorage.getItem(key) : null) ??
           JSON.stringify(useLocalStorageState.RESET_VALUE),
       );
     },
@@ -53,7 +54,7 @@ export function getPersistedValues<
   S extends Record<string, DataType<any>>,
   T extends InferFromSchema<S> = InferFromSchema<S>,
 >(schema: S & { [K in keyof T]: DataType<T[K]> }, { key }: { key: string }): T {
-  const dataInLocalStorage = localStorage.getItem(key);
+  const dataInLocalStorage = isBrowser() ? localStorage.getItem(key) : null;
   const parsed = dataInLocalStorage ? JSON.parse(dataInLocalStorage) : {};
 
   return getValues<T>(schema, { get: (schemaKey) => parsed[schemaKey] });
@@ -72,5 +73,7 @@ export function persistValues<
   data: T,
   { key }: { key: string },
 ): void {
+  if (!isBrowser()) return;
+
   localStorage.setItem(key, JSON.stringify(serialize<T>(schema, data)));
 }
