@@ -24,6 +24,10 @@ export function getValues<
   );
 }
 
+export function serialize<S extends Record<string, DataType<any, unknown>>>(
+  schema: S,
+  data: InferFromSchema<S>,
+): Record<keyof S, string | undefined>;
 export function serialize<T extends object>(
   schema: SchemaFromData<T>,
   data: T,

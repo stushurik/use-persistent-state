@@ -62,6 +62,11 @@ export function getPersistedValues<
   });
 }
 
+export function persistValues<S extends Record<string, DataType<any, unknown>>>(
+  schema: S,
+  data: InferFromSchema<S>,
+  options?: SetQueryOptions,
+): void;
 export function persistValues<T extends object>(
   schema: SchemaFromData<T>,
   data: T,
