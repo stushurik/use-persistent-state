@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 
+import { isBrowser } from './environment';
 import { DataType, SchemaFromData, InferFromSchema } from './types';
 import { usePersistentState } from './usePersistentState';
 import { getValues, serialize } from './utils';
@@ -48,6 +49,8 @@ useLocalStorageState.RESET_VALUE = {};
  * unavailable (disabled storage, sandboxed iframes, ...).
  */
 function readFromLocalStorage(key: string): Record<string, any> | null {
+  if (!isBrowser()) return null;
+
   try {
     const raw = localStorage.getItem(key);
     const parsed: unknown = raw === null ? null : JSON.parse(raw);
@@ -63,6 +66,8 @@ function readFromLocalStorage(key: string): Record<string, any> | null {
 }
 
 function writeToLocalStorage(key: string, data: object) {
+  if (!isBrowser()) return;
+
   try {
     localStorage.setItem(key, JSON.stringify(data));
   } catch {
