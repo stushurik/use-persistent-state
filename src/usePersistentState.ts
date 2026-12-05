@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 
 import { DataType, SchemaFromData, InferFromSchema, Storage } from './types';
 import { getValues, serialize } from './utils';
@@ -29,9 +29,16 @@ export function usePersistentState<
     }, {} as T);
   });
 
+  // setData stays stable while the schema keys are the same,
+  // but must use the latest schema (defaults or data types may change)
+  const schemaRef = useRef(schema);
+  schemaRef.current = schema;
+
   const setData = useCallback(
     (update: Update<T>) => {
       __setData((old) => {
+        const schema = schemaRef.current;
+
         const partialParamsAfterUpdate =
           typeof update === 'function' ? update(old) : update;
 
