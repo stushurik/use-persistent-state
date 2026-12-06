@@ -19,6 +19,11 @@ export {
   persistValues as persistToLocalStorage,
 } from './useLocalStorageState';
 export {
+  useSessionStorageState,
+  getPersistedValues as getPersistedSessionStorageValues,
+  persistValues as persistToSessionStorage,
+} from './useSessionStorageState';
+export {
   type DataType,
   type SchemaFromData,
   type InferFromSchema,

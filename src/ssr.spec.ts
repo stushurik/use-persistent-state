@@ -16,6 +16,11 @@ import {
   persistValues as persistSearchParams,
   useSearchParamsState,
 } from './useSearchParamsState';
+import {
+  getPersistedValues as getPersistedSessionStorageValues,
+  persistValues as persistToSessionStorage,
+  useSessionStorageState,
+} from './useSessionStorageState';
 
 const schema = {
   page: $Number({ defaultValue: 1 }),
@@ -30,6 +35,16 @@ describe('server-side rendering', () => {
   it('should render useLocalStorageState with defaults', () => {
     function Component() {
       const [state] = useLocalStorageState(schema, { key: 'ssr' });
+
+      return createElement('p', null, `${state.page}:${state.query}`);
+    }
+
+    expect(renderToString(createElement(Component))).toBe('<p>1:null</p>');
+  });
+
+  it('should render useSessionStorageState with defaults', () => {
+    function Component() {
+      const [state] = useSessionStorageState(schema, { key: 'ssr' });
 
       return createElement('p', null, `${state.page}:${state.query}`);
     }
@@ -52,6 +67,10 @@ describe('server-side rendering', () => {
       page: 1,
       query: null,
     });
+    expect(getPersistedSessionStorageValues(schema, { key: 'ssr' })).toEqual({
+      page: 1,
+      query: null,
+    });
     expect(getPersistedSearchParams(schema)).toEqual({ page: 1, query: null });
   });
 
@@ -60,6 +79,9 @@ describe('server-side rendering', () => {
 
     expect(() =>
       persistToLocalStorage(schema, data, { key: 'ssr' }),
+    ).not.toThrow();
+    expect(() =>
+      persistToSessionStorage(schema, data, { key: 'ssr' }),
     ).not.toThrow();
     expect(() => persistSearchParams(schema, data)).not.toThrow();
   });
