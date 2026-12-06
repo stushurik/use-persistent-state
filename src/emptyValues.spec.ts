@@ -344,6 +344,9 @@ describe('legacy mode deprecation warning', () => {
     let module: typeof import('./emptyValues') | undefined;
 
     jest.isolateModules(() => {
+      // a synchronous fresh copy of the module (its "warned once" flag is
+      // module state); isolateModules needs require(), not import
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
       module = require('./emptyValues');
     });
 
