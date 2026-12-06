@@ -100,9 +100,8 @@ describe('useSearchParamsState', () => {
       archived: false,
       tags: [],
     });
-    expect(new URLSearchParams(window.location.search).has('query')).toBe(
-      false,
-    );
+    // the default '' is a value, so it's written (?query=)
+    expect(new URLSearchParams(window.location.search).get('query')).toBe('');
   });
 
   it('should keep URL params that are not in the schema', () => {

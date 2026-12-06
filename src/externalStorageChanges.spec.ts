@@ -154,15 +154,12 @@ describe('external storage changes', () => {
     });
   });
 
-  describe("emptyValues: 'preserve'", () => {
+  describe('empty values', () => {
     it('should not re-read its own empty writes', () => {
       window.history.replaceState(null, '', '/list?query=shoes');
 
       const { result } = renderHook(() =>
-        useSearchParamsState(
-          { query: $String({ defaultValue: 'all' }) },
-          { emptyValues: 'preserve' },
-        ),
+        useSearchParamsState({ query: $String({ defaultValue: 'all' }) }),
       );
 
       act(() => {
@@ -177,10 +174,7 @@ describe('external storage changes', () => {
       window.history.replaceState(null, '', '/list?query=');
 
       const { result } = renderHook(() =>
-        useSearchParamsState(
-          { query: $String({ defaultValue: 'all' }) },
-          { emptyValues: 'preserve' },
-        ),
+        useSearchParamsState({ query: $String({ defaultValue: 'all' }) }),
       );
 
       expect(result.current[0]).toEqual({ query: '' });

@@ -86,7 +86,7 @@ export type DataType<T, D = null> = {
 - `T` — runtime type you want to work with
 - `D` — fallback type when there is no value (defaults to `null`)
 - `deserialize` should return either a value of `T` or the fallback `D`
-- `context` — `{ emptyValues }`, passed by the hooks and helpers (see [Empty values](#empty-values)). Custom data types may ignore it.
+- `context` — reserved for future per-call settings (`DataTypeContext`, currently empty). Custom data types may ignore it.
 
 ### Built-in data types
 
@@ -125,7 +125,7 @@ $NumberArray({
 });
 ```
 
-How empty values (`''`, `[]`) are stored and read depends on the `emptyValues` option (see [Empty values](#empty-values)).
+Empty values (`''`, `[]`) are values, not "nothing stored" (see [Empty values](#empty-values)).
 
 ### Custom data types
 
@@ -143,8 +143,6 @@ export const $Date = createDataTypeCtr<Date>((options) => ({
 const createdAt = $Date(); // Date | null
 const since = $Date({ defaultValue: new Date(0) }); // Date
 ```
-
-Use the optional `context` argument (`context?.emptyValues`) if your type should behave differently in the `'preserve'` [empty values](#empty-values) mode.
 
 A second type parameter declares extra options, passed to your implementation together with `defaultValue`:
 
@@ -203,8 +201,6 @@ All hooks return a `useState`-like tuple `[state, setState]`. The state is read 
 
 If the storage can't be read (corrupted JSON in localStorage, storage disabled, quota exceeded), the hooks fall back to defaults and keep working with the in-memory state.
 
-All hooks accept the [`emptyValues`](#empty-values) option.
-
 ### Updating state
 
 `setState` accepts an object or a function of the previous state:
@@ -261,7 +257,7 @@ setState((prev) => ({ ...prev, page: 2 })); // URL becomes ?page=2
 ```
 
 - Query params that aren't in the schema are kept, as are the URL hash and `history.state`.
-- Empty values are removed from the URL, unless you use `emptyValues: 'preserve'`.
+- Missing (`null`) values are removed from the URL; `''` is kept (`?query=`).
 - Each update **pushes** a new history entry by default. Pass `{ replace: true }` to replace the current entry instead:
 
 ```ts
@@ -276,9 +272,6 @@ The backend-agnostic hook that powers the others. Use it with your own storage (
 
 ```ts
 const [state, setState] = usePersistentState(schema, storage);
-const [state, setState] = usePersistentState(schema, storage, {
-  emptyValues: 'preserve',
-});
 ```
 
 ---
@@ -293,8 +286,6 @@ const schema = {
   filter: $String(),
 };
 ```
-
-All of them accept the [`emptyValues`](#empty-values) option, next to `key` / `replace`.
 
 ### localStorage
 
@@ -379,16 +370,7 @@ const serialized = serialize(schema, values); // Record<field, string | undefine
 
 ## Empty values
 
-By default, empty values are treated as missing: `''` read from the storage gives the default (or `null`), empty values aren't written to the URL, and `[]` can't be restored. Pass `emptyValues: 'preserve'` to keep them:
-
-```ts
-useLocalStorageState(schema, { key: 'filters', emptyValues: 'preserve' });
-useSearchParamsState(schema, { emptyValues: 'preserve' });
-usePersistentState(schema, storage, { emptyValues: 'preserve' });
-persistSearchParams(schema, data, { emptyValues: 'preserve' }); // and the other helpers
-```
-
-With `'preserve'`:
+Empty values are values: `''` and `[]` are stored and read back as they are. Only a **missing** value gives the default (or `null`).
 
 | Data type             | Value    | Stored as | Read back as                     |
 | --------------------- | -------- | --------- | -------------------------------- |
@@ -399,13 +381,17 @@ With `'preserve'`:
 | `$NumberArray`        | `[]`     | `'[]'`    | `[]`                             |
 | `$Number`, `$Boolean` | —        | —         | `''` gives the default or `null` |
 
-- Only a **missing** value gives the default or `null`.
-- An empty array written in the legacy mode (stored as `''`) is read as `[]`.
 - Arrays whose joined value would look like `'[]'` / `"['']"`, or would start with `\`, are escaped with a leading `\`, so they round-trip too.
+- `''` stored for an array (how 1.x stored `[]` by default) is read as `[]`.
 
-> ⚠️ The default mode, `'legacy'`, is **deprecated**. Using it logs a one-time warning in development (not when `NODE_ENV` is `production`). The default will change to `'preserve'` in the next major version.
->
-> Edge cases when switching an existing storage from `'legacy'` to `'preserve'`, for arrays written in the legacy mode: a first item starting with `\` loses that backslash, and the single-item array `['[]']` reads back as `[]`.
+### Upgrading from 1.x
+
+Version 2 removes the `emptyValues` option: its `'preserve'` mode is now the only behaviour. Remove `emptyValues: 'preserve'` from your calls. If you relied on the old default (`'legacy'`), data already stored by 1.x reads back differently:
+
+- `''` for `$String` is now `''`, not the default or `null`. For example, `?query=` gives `query: ''`.
+- `'null'` for `$String` is now the string `'null'`. Versions before 1.1 wrote `null` as `"null"` (`?filter=null`), so such old URLs and storage entries now read as `'null'`.
+- Arrays: a first item starting with `\` loses that backslash, and the single-item array `['[]']` reads back as `[]`.
+- `''` is written to the URL (`?query=`) instead of being removed.
 
 ---
 

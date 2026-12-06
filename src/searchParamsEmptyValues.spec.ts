@@ -4,7 +4,7 @@ import { $Boolean, $Number, $String } from './dataTypes';
 import { useSearchParamsState } from './useSearchParamsState';
 
 describe('useSearchParamsState empty values', () => {
-  it('should drop empty values and keep falsy non-empty ones', () => {
+  it('should keep empty and falsy values in the URL', () => {
     window.history.replaceState(null, '', '/list?utm_source=mail&query=shoes');
 
     const { result } = renderHook(() =>
@@ -20,7 +20,7 @@ describe('useSearchParamsState empty values', () => {
     });
 
     expect(window.location.search).toBe(
-      '?utm_source=mail&page=0&archived=false',
+      '?utm_source=mail&query=&page=0&archived=false',
     );
   });
 });

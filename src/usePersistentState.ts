@@ -6,11 +6,6 @@ import {
   useState,
 } from 'react';
 
-import {
-  EmptyValues,
-  EmptyValuesOption,
-  resolveEmptyValues,
-} from './emptyValues';
 import { DataType, SchemaFromData, InferFromSchema, Storage } from './types';
 import { getValues, serialize } from './utils';
 
@@ -24,21 +19,12 @@ const useIsomorphicLayoutEffect =
 
 /**
  * Stable string representation of the serialized values of `keys`.
- * Missing values are `null`. In the legacy emptyValues mode `''` counts as
- * missing too, because backends drop it; in the 'preserve' mode it's a value.
+ * Missing values (`null` / `undefined`) are `null`; `''` is a value.
  */
 const toSnapshot = (
   keys: string[],
   read: (key: string) => string | null | undefined,
-  emptyValues: EmptyValues,
-) =>
-  JSON.stringify(
-    keys.map((key) => {
-      const value = read(key);
-
-      return emptyValues === 'preserve' ? value ?? null : value || null;
-    }),
-  );
+) => JSON.stringify(keys.map((key) => read(key) ?? null));
 
 /**
  * Backend-agnostic `useState`-like hook. The state type is inferred from the
@@ -53,7 +39,6 @@ const toSnapshot = (
 export function usePersistentState<T extends object>(
   schema: SchemaFromData<T>,
   { get, save }: Storage<Extract<keyof T, string>>,
-  options?: EmptyValuesOption,
 ): [T, UpdateCallback<T>];
 export function usePersistentState<
   S extends Record<string, DataType<any, unknown>>,
@@ -61,22 +46,16 @@ export function usePersistentState<
 >(
   schema: S & { [K in keyof T]: DataType<T[K], unknown> },
   { get, save }: Storage<keyof T>,
-  options?: EmptyValuesOption,
 ): [T, UpdateCallback<T>] {
   const keys = Object.keys(schema);
   const schemaId = keys.join();
-  const emptyValues = resolveEmptyValues(options?.emptyValues);
-  const context = { emptyValues };
 
   const readFromStorage = () =>
     // Object.keys() returns string[], so keys are cast back to `keyof T`
     keys.reduce((acc, key) => {
       const serializedDataChunk = get(key as keyof T);
 
-      acc[key as keyof T] = schema[key].deserialize(
-        serializedDataChunk,
-        context,
-      );
+      acc[key as keyof T] = schema[key].deserialize(serializedDataChunk);
 
       return acc;
     }, {} as T);
@@ -91,33 +70,28 @@ export function usePersistentState<
   // What the storage contains right now vs. what this hook last read or wrote.
   // A difference means the storage was changed from outside (back/forward
   // navigation, another storage key, a custom storage updating itself, ...).
-  const storageSnapshot = toSnapshot(
-    keys,
-    (key) => get(key as keyof T),
-    emptyValues,
-  );
+  const storageSnapshot = toSnapshot(keys, (key) => get(key as keyof T));
   const knownSnapshotRef = useRef(storageSnapshot);
 
+  // Runs only when the snapshot changes; `readFromStorage` reads the current
+  // `get`, which is what produced this snapshot. (exhaustive-deps doesn't
+  // check `useIsomorphicLayoutEffect`, so no disable comment is needed.)
   useIsomorphicLayoutEffect(() => {
     if (storageSnapshot === knownSnapshotRef.current) return;
 
     knownSnapshotRef.current = storageSnapshot;
     __setData(readFromStorage());
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storageSnapshot]);
 
   // setData stays stable while the schema keys are the same,
   // but must use the latest schema (defaults or data types may change)
   const schemaRef = useRef(schema);
   schemaRef.current = schema;
-  const emptyValuesRef = useRef(emptyValues);
-  emptyValuesRef.current = emptyValues;
 
   const setData = useCallback(
     (update: Update<T>) => {
       __setData((old) => {
         const schema = schemaRef.current;
-        const options = { emptyValues: emptyValuesRef.current };
 
         const partialParamsAfterUpdate =
           typeof update === 'function' ? update(old) : update;
@@ -125,16 +99,15 @@ export function usePersistentState<
         // a storage that returns nothing yields the defaults; the update is
         // spread over them, so fields missing from the update get defaults
         const data = {
-          ...getValues<T>(schema, { get: () => null }, options),
+          ...getValues<T>(schema, { get: () => null }),
           ...partialParamsAfterUpdate,
         };
 
-        const serialized = serialize(schema, data, options);
+        const serialized = serialize(schema, data);
 
         knownSnapshotRef.current = toSnapshot(
           Object.keys(schema),
           (key) => serialized[key as keyof T],
-          options.emptyValues,
         );
         saveRef.current(serialized);
 
