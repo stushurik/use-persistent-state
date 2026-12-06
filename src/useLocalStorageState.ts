@@ -1,11 +1,16 @@
 import { useCallback, useState } from 'react';
 
 import { isBrowser } from './environment';
-import { DataType, SchemaFromData, InferFromSchema } from './types';
+import {
+  DataType,
+  SchemaFromData,
+  InferFromSchema,
+  WriteOptions,
+} from './types';
 import { usePersistentState } from './usePersistentState';
 import { getValues, serialize } from './utils';
 
-type LocalStorageOptions = { key: string };
+type LocalStorageOptions = { key: string } & WriteOptions;
 
 /** Persists the state as one JSON object under `key` in localStorage. */
 // `ReturnType<typeof usePersistentState<T>>` uses an instantiation expression
@@ -22,7 +27,7 @@ export function useLocalStorageState<
   T extends InferFromSchema<S> = InferFromSchema<S>,
 >(
   schema: S & { [K in keyof T]: DataType<T[K], unknown> },
-  { key }: LocalStorageOptions,
+  { key, omitDefaults }: LocalStorageOptions,
 ): ReturnType<typeof usePersistentState> {
   const readParsed = (): Record<keyof T, string | undefined> =>
     readFromLocalStorage(key) ??
@@ -48,10 +53,14 @@ export function useLocalStorageState<
     [key],
   );
 
-  return usePersistentState(schema, {
-    get,
-    save,
-  });
+  return usePersistentState(
+    schema,
+    {
+      get,
+      save,
+    },
+    { omitDefaults },
+  );
 }
 
 /** One field of the stored object; `null` if it's missing. */
@@ -138,7 +147,7 @@ export function persistValues<
 >(
   schema: S & { [K in keyof T]: DataType<T[K]> },
   data: T,
-  { key }: LocalStorageOptions,
+  { key, omitDefaults }: LocalStorageOptions,
 ): void {
-  writeToLocalStorage(key, serialize<T>(schema, data));
+  writeToLocalStorage(key, serialize<T>(schema, data, { omitDefaults }));
 }

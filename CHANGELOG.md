@@ -5,6 +5,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased] - 2.0.0
 
+### Added
+
+- `omitDefaults` option for all hooks, helpers and `serialize`: fields equal to their default aren't written (no `?page=1` in the URL). Off by default ([#50](https://github.com/stushurik/use-persistent-state/issues/50)).
+- The hooks follow external storage changes: browser back/forward, a changed `key` in `useLocalStorageState`, and custom storages returning new values ([#6](https://github.com/stushurik/use-persistent-state/issues/6), [#7](https://github.com/stushurik/use-persistent-state/issues/7)).
+- `WriteOptions` type.
+
+### Fixed
+
+- `setState` no longer writes to the storage from inside a React state updater. Storages that update another component (such as React Router) no longer trigger "Cannot update a component while rendering a different component", and Strict Mode no longer saves twice ([#40](https://github.com/stushurik/use-persistent-state/pull/40)).
+
 ### Removed
 
 - **BREAKING:** the `emptyValues` option and its deprecated `'legacy'` mode. The former `'preserve'` behaviour is now the only one: `''` and `[]` are stored and restored as values, and only a missing value gives the default or `null`. The deprecation warning is gone. Remove `emptyValues` from your calls. Data stored by 1.x in the legacy mode can read back differently; see [Upgrading from 1.x](./README.md#upgrading-from-1x).

@@ -6,7 +6,13 @@ import {
   useState,
 } from 'react';
 
-import { DataType, SchemaFromData, InferFromSchema, Storage } from './types';
+import {
+  DataType,
+  SchemaFromData,
+  InferFromSchema,
+  Storage,
+  WriteOptions,
+} from './types';
 import { getValues, serialize } from './utils';
 
 // `Partial<T>` because an update may leave fields out. Fields that are left
@@ -39,6 +45,7 @@ const toSnapshot = (
 export function usePersistentState<T extends object>(
   schema: SchemaFromData<T>,
   { get, save }: Storage<Extract<keyof T, string>>,
+  options?: WriteOptions,
 ): [T, UpdateCallback<T>];
 export function usePersistentState<
   S extends Record<string, DataType<any, unknown>>,
@@ -46,6 +53,7 @@ export function usePersistentState<
 >(
   schema: S & { [K in keyof T]: DataType<T[K], unknown> },
   { get, save }: Storage<keyof T>,
+  options?: WriteOptions,
 ): [T, UpdateCallback<T>] {
   const keys = Object.keys(schema);
   const schemaId = keys.join();
@@ -97,6 +105,8 @@ export function usePersistentState<
   // but must use the latest schema (defaults or data types may change)
   const schemaRef = useRef(schema);
   schemaRef.current = schema;
+  const writeOptionsRef = useRef(options);
+  writeOptionsRef.current = options;
 
   const setData = useCallback(
     (update: Update<T>) => {
@@ -114,7 +124,7 @@ export function usePersistentState<
         ...partialParamsAfterUpdate,
       };
 
-      const serialized = serialize(schema, data);
+      const serialized = serialize(schema, data, writeOptionsRef.current);
 
       latestDataRef.current = data;
       knownSnapshotRef.current = toSnapshot(
