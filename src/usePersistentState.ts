@@ -62,6 +62,15 @@ export function usePersistentState<
 
   const [data, __setData] = useState(readFromStorage);
 
+  // The latest state, including updates React hasn't rendered yet. setData
+  // computes the next state from it in the event handler instead of in a
+  // `setState` updater: updaters run during render and must be pure, while
+  // setData has to write to the storage. With a storage like React Router's
+  // `setSearchParams`, writing from an updater updates another component
+  // during render ("Cannot update a component while rendering a different
+  // component"), and in Strict Mode updaters run twice.
+  const latestDataRef = useRef(data);
+
   // setData is memoized by schema keys only, so it must read the latest
   // `save` (e.g. useLocalStorageState's `save` changes together with `key`)
   const saveRef = useRef(save);
@@ -80,7 +89,8 @@ export function usePersistentState<
     if (storageSnapshot === knownSnapshotRef.current) return;
 
     knownSnapshotRef.current = storageSnapshot;
-    __setData(readFromStorage());
+    latestDataRef.current = readFromStorage();
+    __setData(latestDataRef.current);
   }, [storageSnapshot]);
 
   // setData stays stable while the schema keys are the same,
@@ -90,29 +100,29 @@ export function usePersistentState<
 
   const setData = useCallback(
     (update: Update<T>) => {
-      __setData((old) => {
-        const schema = schemaRef.current;
+      const schema = schemaRef.current;
 
-        const partialParamsAfterUpdate =
-          typeof update === 'function' ? update(old) : update;
+      // a function update gets the latest state, so several updates in one
+      // event build on each other, as with useState
+      const partialParamsAfterUpdate =
+        typeof update === 'function' ? update(latestDataRef.current) : update;
 
-        // a storage that returns nothing yields the defaults; the update is
-        // spread over them, so fields missing from the update get defaults
-        const data = {
-          ...getValues<T>(schema, { get: () => null }),
-          ...partialParamsAfterUpdate,
-        };
+      // a storage that returns nothing yields the defaults; the update is
+      // spread over them, so fields missing from the update get defaults
+      const data = {
+        ...getValues<T>(schema, { get: () => null }),
+        ...partialParamsAfterUpdate,
+      };
 
-        const serialized = serialize(schema, data);
+      const serialized = serialize(schema, data);
 
-        knownSnapshotRef.current = toSnapshot(
-          Object.keys(schema),
-          (key) => serialized[key as keyof T],
-        );
-        saveRef.current(serialized);
-
-        return data;
-      });
+      latestDataRef.current = data;
+      knownSnapshotRef.current = toSnapshot(
+        Object.keys(schema),
+        (key) => serialized[key as keyof T],
+      );
+      __setData(data);
+      saveRef.current(serialized);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [schemaId],
