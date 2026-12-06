@@ -3,6 +3,17 @@
 All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - 2.0.0
+
+### Removed
+
+- **BREAKING:** the `emptyValues` option and its deprecated `'legacy'` mode. The former `'preserve'` behaviour is now the only one: `''` and `[]` are stored and restored as values, and only a missing value gives the default or `null`. The deprecation warning is gone. Remove `emptyValues` from your calls. Data stored by 1.x in the legacy mode can read back differently; see [Upgrading from 1.x](./README.md#upgrading-from-1x).
+- **BREAKING:** the `EmptyValues` and `EmptyValuesOption` types. `usePersistentState` no longer takes a third argument, and `getValues` / `serialize` no longer take an options argument.
+
+### Changed
+
+- **BREAKING:** `DataTypeContext` is now an empty interface, reserved for future per-call settings. The hooks and helpers no longer pass a context to `DataType.serialize` / `deserialize`. Custom data types that read `context?.emptyValues` should drop that code.
+
 ## [1.1.0] - 2026-12-06
 
 No breaking changes: existing code keeps working as before. The one visible difference is a one-time deprecation warning in development (see **Deprecated**).

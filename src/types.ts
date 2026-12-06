@@ -1,5 +1,3 @@
-import type { DataTypeContext } from './emptyValues';
-
 /**
  * Read side of a storage backend. `get` returns the serialized value of one
  * schema field, or `null` if it has none.
@@ -36,16 +34,23 @@ export interface Storage<Key = string> extends ReadonlyStorage<Key> {
  * `serialize` takes `NonNullable<T>`: missing values (`null` / `undefined`)
  * are never passed to it, because `serialize()` in utils leaves them out.
  *
- * `context` carries the `emptyValues` mode. The hooks and helpers always pass
- * it; it's optional so that data types written before it existed (taking one
- * parameter) still fit, and so that calling a data type directly defaults to
- * the legacy behaviour.
+ * `context` is reserved for per-call settings passed by the hooks and helpers
+ * (see {@link DataTypeContext}). It's empty for now, and data types may ignore
+ * it.
  *
  * Both members use method syntax on purpose. Method parameters are checked
  * bivariantly, which is what lets a `DataType<string, null>` (from `$String()`)
  * be assigned where a `DataType<string | null, string | null>` is expected
  * (see `SchemaFromData`).
  */
+/**
+ * Settings the hooks and helpers may pass to `DataType.serialize` /
+ * `deserialize`. Currently empty: reserved for future options, so that adding
+ * one doesn't change the `DataType` signature.
+ */
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
+export interface DataTypeContext {}
+
 export type DataType<T, D = null> = {
   serialize(value: NonNullable<T>, context?: DataTypeContext): string;
   deserialize(
