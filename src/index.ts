@@ -24,5 +24,7 @@ export {
   type InferFromSchema,
   type DataTypeContext,
   type WriteOptions,
+  type Storage,
+  type ReadonlyStorage,
 } from './types';
 export { getValues, serialize } from './utils';

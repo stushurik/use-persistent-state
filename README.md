@@ -348,6 +348,8 @@ interface Storage {
 
 `get` is called for every field on **every render**, so the hook notices when the storage changes from outside. Keep it cheap: read from memory or from a parsed snapshot, not from a slow source.
 
+The `Storage` and `ReadonlyStorage` types are exported for typing your own storages. To connect a router (Next.js, TanStack Router, ...), see **[Writing an adapter](docs/adapters.md)**: the full contract and a Next.js App Router recipe.
+
 Example: a **sessionStorage** adapter that stores the state as one JSON object, like `useLocalStorageState`:
 
 ```ts
@@ -417,6 +419,7 @@ The hooks don't access `window` or `localStorage` on the server: they render wit
 ## Ecosystem
 
 - [`@sasha.p/react-router-persistent-state`](https://github.com/stushurik/react-router-persistent-state) is a `useSearchParamsState` built on React Router's `useSearchParams`. It goes through the router (navigation, `NavigateOptions`) instead of writing to `window.history` directly, and works with the same schemas and data types.
+- Other routers: see [Writing an adapter](docs/adapters.md), with a Next.js App Router recipe.
 
 ---
 
