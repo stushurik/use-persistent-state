@@ -17,6 +17,23 @@ import { getValues, serialize } from './utils';
 
 type SearchParamsOptions = SetQueryOptions & WriteOptions;
 
+/**
+ * The current query params with the serialized schema fields applied: fields
+ * with a value are set, missing (`undefined`) fields are removed, and params
+ * outside the schema are kept. `''` is a value and stays (`?query=`).
+ */
+const mergeWithCurrentParams = (data: Record<string, string | undefined>) => {
+  const current = Object.fromEntries(
+    new URLSearchParams(isBrowser() ? window.location.search : ''),
+  );
+
+  return Object.fromEntries(
+    Object.entries({ ...current, ...data }).filter(
+      (entry): entry is [string, string] => entry[1] !== undefined,
+    ),
+  );
+};
+
 /** Persists each schema field as its own URL query param. */
 // Same typing as `useLocalStorageState`: a public overload that infers `T`
 // from the schema and returns `ReturnType<typeof usePersistentState<T>>`,
@@ -37,25 +54,9 @@ export function useSearchParamsState<
 
   const save = useCallback(
     (data: Record<keyof T, string | undefined>) => {
-      const allParams = [
-        ...new URLSearchParams(window.location.search).entries(),
-      ];
-      const params = allParams.reduce<Record<string, string>>(
-        (acc, [key, val]) => {
-          acc[key] = val;
-          return acc;
-        },
-        {},
-      );
-
-      // drop missing values; '' is a value and stays (?query=)
-      const nextParams = Object.fromEntries(
-        Object.entries({ ...params, ...data }).filter(
-          ([, value]) => value !== undefined,
-        ),
-      );
-
-      setSearchParams(nextParams, { replace: options?.replace });
+      setSearchParams(mergeWithCurrentParams(data), {
+        replace: options?.replace,
+      });
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [setSearchParams],
@@ -107,7 +108,8 @@ export function persistValues<
   data: T,
   options?: SearchParamsOptions,
 ): void {
-  setURLSearchParams(serialize(schema, data, options), {
+  // like the hook: only the schema's fields change, other params are kept
+  setURLSearchParams(mergeWithCurrentParams(serialize(schema, data, options)), {
     replace: options?.replace,
   });
 }

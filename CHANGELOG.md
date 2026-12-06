@@ -22,6 +22,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- `persistSearchParams` keeps query params that aren't in the schema, like `useSearchParamsState`. It used to replace the whole query string ([#11](https://github.com/stushurik/use-persistent-state/issues/11)).
 - **BREAKING:** `DataTypeContext` is now an empty interface, reserved for future per-call settings. The hooks and helpers no longer pass a context to `DataType.serialize` / `deserialize`. Custom data types that read `context?.emptyValues` should drop that code.
 
 ## [1.1.0] - 2026-12-06
