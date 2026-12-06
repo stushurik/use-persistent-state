@@ -7,6 +7,8 @@ describe('public API', () => {
     expect(Object.keys(api).sort()).toEqual(
       [
         '$Boolean',
+        '$Date',
+        '$Json',
         '$Number',
         '$NumberArray',
         '$String',

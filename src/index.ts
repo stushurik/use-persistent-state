@@ -4,8 +4,11 @@ export {
   $Boolean,
   $Number,
   $NumberArray,
+  $Date,
+  $Json,
   createDataTypeCtr,
   type NumberArrayOptions,
+  type JsonOptions,
 } from './dataTypes';
 export { usePersistentState } from './usePersistentState';
 export {
