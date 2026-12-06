@@ -37,7 +37,7 @@ export function useSearchParams(): [
 
   const setQuery = useCallback(
     (nextInit: QueryInit, options?: SetQueryOptions) => {
-      let nextParams = setURLSearchParams(nextInit, options);
+      const nextParams = setURLSearchParams(nextInit, options);
 
       setQueryString(nextParams);
     },
