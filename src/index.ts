@@ -4,6 +4,7 @@ export {
   $Boolean,
   $Number,
   $NumberArray,
+  $Enum,
   createDataTypeCtr,
   type NumberArrayOptions,
 } from './dataTypes';
