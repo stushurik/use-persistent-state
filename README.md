@@ -197,7 +197,7 @@ const filtersSchema: SchemaFromData<Filters> = {
 
 ## React Hooks
 
-All hooks return a `useState`-like tuple `[state, setState]`. The state is read from the storage when the component mounts. Every `setState` call writes the full state back to the storage.
+All hooks return a `useState`-like tuple `[state, setState]`. The state is read from the storage when the component mounts, and re-read whenever the storage changes from outside (browser back/forward, a different `key`, a custom storage returning new values). Every `setState` call writes the full state back to the storage.
 
 If the storage can't be read (corrupted JSON in localStorage, storage disabled, quota exceeded), the hooks fall back to defaults and keep working with the in-memory state.
 
@@ -333,6 +333,8 @@ interface Storage {
 
 `get` is called **per field**, while `save` receives **all fields at once**. The two must agree on where data lives, so that what `save` writes, `get` can read back.
 
+`get` is called for every field on **every render**, so the hook notices when the storage changes from outside. Keep it cheap: read from memory or from a parsed snapshot, not from a slow source.
+
 Example: a **sessionStorage** adapter that stores the state as one JSON object, like `useLocalStorageState`:
 
 ```ts
@@ -409,7 +411,6 @@ The hooks don't access `window` or `localStorage` on the server: they render wit
 
 Known limitations of the current version, each tracked in an issue:
 
-- The state is read from the storage only on mount. Browser back/forward and changes of the `key` option aren't picked up ([#6](https://github.com/stushurik/use-persistent-state/issues/6), [#7](https://github.com/stushurik/use-persistent-state/issues/7)).
 - There's no cross-tab synchronization for localStorage.
 - SSR renders defaults, which can cause a hydration mismatch (see [Server-side rendering](#server-side-rendering)).
 

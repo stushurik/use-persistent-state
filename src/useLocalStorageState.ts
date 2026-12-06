@@ -24,20 +24,28 @@ export function useLocalStorageState<
   schema: S & { [K in keyof T]: DataType<T[K], unknown> },
   { key }: LocalStorageOptions,
 ): ReturnType<typeof usePersistentState> {
-  const [parsed, setParsed] = useState<Record<keyof T, string | undefined>>(
-    () =>
-      readFromLocalStorage(key) ??
-      JSON.parse(JSON.stringify(useLocalStorageState.RESET_VALUE)),
-  );
+  const readParsed = (): Record<keyof T, string | undefined> =>
+    readFromLocalStorage(key) ??
+    JSON.parse(JSON.stringify(useLocalStorageState.RESET_VALUE));
+
+  const [stored, setStored] = useState(() => ({ key, parsed: readParsed() }));
+
+  // the key changed: load the data stored under the new key
+  // (usePersistentState picks it up because `get` returns new values)
+  let { parsed } = stored;
+  if (stored.key !== key) {
+    parsed = readParsed();
+    setStored({ key, parsed });
+  }
 
   const get = useCallback((key: keyof T) => readField(parsed, key), [parsed]);
 
   const save = useCallback(
     (data: Record<keyof T, string | undefined>) => {
-      setParsed(data);
+      setStored({ key, parsed: data });
       writeToLocalStorage(key, data);
     },
-    [setParsed, key],
+    [key],
   );
 
   return usePersistentState(schema, {
