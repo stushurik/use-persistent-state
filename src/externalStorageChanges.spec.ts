@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 
-import { $Number, $StringArray } from './dataTypes';
+import { $Number, $String, $StringArray } from './dataTypes';
 import { Storage } from './types';
 import { useLocalStorageState } from './useLocalStorageState';
 import { usePersistentState } from './usePersistentState';
@@ -151,6 +151,53 @@ describe('external storage changes', () => {
       // [] is stored as '' (indistinguishable from "missing", see #12), but the
       // in-memory value must not snap back to the default
       expect(result.current[0]).toEqual({ tags: [] });
+    });
+  });
+
+  describe("emptyValues: 'preserve'", () => {
+    it('should not re-read its own empty writes', () => {
+      window.history.replaceState(null, '', '/list?query=shoes');
+
+      const { result } = renderHook(() =>
+        useSearchParamsState(
+          { query: $String({ defaultValue: 'all' }) },
+          { emptyValues: 'preserve' },
+        ),
+      );
+
+      act(() => {
+        result.current[1]({ query: '' });
+      });
+
+      expect(result.current[0]).toEqual({ query: '' });
+      expect(new URLSearchParams(window.location.search).get('query')).toBe('');
+    });
+
+    it('should tell an external change between empty and missing apart', () => {
+      window.history.replaceState(null, '', '/list?query=');
+
+      const { result } = renderHook(() =>
+        useSearchParamsState(
+          { query: $String({ defaultValue: 'all' }) },
+          { emptyValues: 'preserve' },
+        ),
+      );
+
+      expect(result.current[0]).toEqual({ query: '' });
+
+      act(() => {
+        window.history.pushState(null, '', '/list');
+        window.dispatchEvent(new PopStateEvent('popstate'));
+      });
+
+      expect(result.current[0]).toEqual({ query: 'all' });
+
+      act(() => {
+        window.history.pushState(null, '', '/list?query=');
+        window.dispatchEvent(new PopStateEvent('popstate'));
+      });
+
+      expect(result.current[0]).toEqual({ query: '' });
     });
   });
 });

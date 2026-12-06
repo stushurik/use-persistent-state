@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
+import { isBrowser } from './environment';
+
+// Everything setURLSearchParams accepts: a plain object (null/undefined
+// values are dropped, the rest are stringified), a query string with or
+// without "?", or a URLSearchParams instance.
 type QueryInit =
   | Record<string, string | number | boolean | null | undefined>
   | string
@@ -13,7 +18,9 @@ export function useSearchParams(): [
   URLSearchParams,
   (nextInit: QueryInit, options?: SetQueryOptions) => void,
 ] {
-  const [queryString, setQueryString] = useState(() => window.location.search);
+  const [queryString, setQueryString] = useState(() =>
+    isBrowser() ? window.location.search : '',
+  );
 
   useEffect(() => {
     const onPopState = () => {
@@ -44,6 +51,8 @@ export const setURLSearchParams = (
   nextInit: QueryInit,
   options?: SetQueryOptions,
 ) => {
+  if (!isBrowser()) return '';
+
   let nextParams: string;
 
   if (typeof nextInit === 'string') {
