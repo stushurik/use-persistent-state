@@ -179,6 +179,41 @@ describe('persistSearchParams', () => {
     });
   });
 
+  it('should keep params outside the schema, like the hook (#11)', () => {
+    window.history.replaceState(
+      null,
+      '',
+      '/list?utm_source=mail&tab=reviews&page=1&filter=old',
+    );
+
+    persistSearchParams(
+      { page: $Number({ defaultValue: 1 }), filter: $String() },
+      { page: 2, filter: null },
+    );
+
+    // page is updated, filter (null) is removed, the rest is kept
+    expect(
+      Object.fromEntries(new URLSearchParams(window.location.search)),
+    ).toEqual({ utm_source: 'mail', tab: 'reviews', page: '2' });
+  });
+
+  it('should write the same URL as the hook', () => {
+    const start = '/list?utm_source=mail&page=1';
+    const data = { page: 3, query: 'q', archived: false, tags: ['a'] };
+
+    window.history.replaceState(null, '', start);
+    persistSearchParams(schema, data);
+    const fromHelper = window.location.search;
+
+    window.history.replaceState(null, '', start);
+    const { result } = renderHook(() => useSearchParamsState(schema));
+    act(() => {
+      result.current[1](data);
+    });
+
+    expect(window.location.search).toBe(fromHelper);
+  });
+
   it('should support the replace option', () => {
     const replaceState = jest.spyOn(window.history, 'replaceState');
 

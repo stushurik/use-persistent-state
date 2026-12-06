@@ -314,7 +314,7 @@ persistSearchParams(schema, { page: 2, filter: 'shoes' });
 persistSearchParams(schema, { page: 2, filter: 'shoes' }, { replace: true });
 ```
 
-Unlike `useSearchParamsState`, `persistSearchParams` replaces the **whole** query string with the schema's fields. Other query params are removed.
+Like `useSearchParamsState`, `persistSearchParams` changes only the schema's fields: query params that aren't in the schema are kept, and fields that are `null` are removed.
 
 ---
 
