@@ -240,6 +240,27 @@ setState((prev) => ({ ...prev, theme: 'dark' }));
 // localStorage['app-settings'] === '{"theme":"dark","count":"0"}'
 ```
 
+### Versioning stored data
+
+Stored data outlives app releases. When the schema changes (a field is renamed, a `$String` becomes an `$Enum`), pass a `version` and, optionally, a `migrate` function:
+
+```ts
+const [state, setState] = useLocalStorageState(schema, {
+  key: 'filters',
+  version: 2,
+  // gets the stored (serialized) fields and their version, returns the fields for the current version
+  migrate: ({ search, ...fields }, storedVersion) =>
+    storedVersion < 2 ? { ...fields, query: search } : fields,
+});
+// localStorage['filters'] === '{"__v":2,"query":"shoes","page":"1"}'
+```
+
+- The version is stored as `__v` next to the fields, so `__v` can't be a schema field. Data stored without a version counts as version `0`.
+- A migration runs on the first read, and its result is written back with the current version, so it runs once.
+- Without `migrate`, or if `migrate` throws, data of another version (or with a corrupted `__v`) is ignored and the defaults are used.
+- Without `version`, the stored format is unchanged.
+- It works the same in `useSessionStorageState` and the non-hook helpers. URL params aren't versioned.
+
 ### `useSessionStorageState`
 
 The same as `useLocalStorageState`, backed by **sessionStorage**: the data lives as long as the browser tab and is separate per tab. Good for wizards and per-tab drafts.
