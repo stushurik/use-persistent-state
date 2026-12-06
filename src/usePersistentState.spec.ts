@@ -187,7 +187,7 @@ describe('usePersistentState', () => {
 });
 
 export function createMockStorage() {
-  let storage: { current: Record<string, any> } = {
+  const storage: { current: Record<string, any> } = {
     current: {},
   };
 

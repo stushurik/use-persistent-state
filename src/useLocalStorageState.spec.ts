@@ -8,7 +8,7 @@ import {
 } from './useLocalStorageState';
 
 describe('useLocalStorageState', () => {
-  let key = String(Math.random());
+  const key = String(Math.random());
   let storage: ReturnType<typeof createMockStorage>;
 
   let hookResult: RenderHookResult<
