@@ -43,6 +43,17 @@ export interface Storage<Key = string> extends ReadonlyStorage<Key> {
  * be assigned where a `DataType<string | null, string | null>` is expected
  * (see `SchemaFromData`).
  */
+/** How the hooks and helpers write to the storage. */
+export interface WriteOptions {
+  /**
+   * Don't write fields whose value equals their default: they're removed from
+   * the URL or left out of the stored object. Reading a missing field gives
+   * the default, so the state is the same. Values are compared in their
+   * serialized form. Defaults to `false`.
+   */
+  omitDefaults?: boolean;
+}
+
 /**
  * Settings the hooks and helpers may pass to `DataType.serialize` /
  * `deserialize`. Currently empty: reserved for future options, so that adding
