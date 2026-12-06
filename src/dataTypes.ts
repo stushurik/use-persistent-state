@@ -215,3 +215,74 @@ export const $Boolean = createDataTypeCtr<boolean>((options) => {
       serializedValue ? serializedValue === 'true' : null,
   };
 });
+
+/**
+ * A `Date`, stored as an ISO string (`toISOString()`). An unparsable stored
+ * value falls back to the default value (or `null`). An invalid `Date`
+ * (`new Date('x')`) is stored as `''`, which reads back as the fallback.
+ */
+export const $Date = createDataTypeCtr<Date>((options) => {
+  const fallback = options?.defaultValue ?? null;
+
+  return {
+    serialize: (value) =>
+      Number.isNaN(value.getTime()) ? '' : value.toISOString(),
+    deserialize: (serializedValue) => {
+      if (!serializedValue) return fallback;
+
+      const date = new Date(serializedValue);
+
+      return Number.isNaN(date.getTime()) ? fallback : date;
+    },
+  };
+});
+
+export type JsonOptions<T> = {
+  /**
+   * Validates (and may transform) the parsed JSON; throw for invalid data.
+   * Use it to plug in a schema library, e.g. `parse: (value) => Filter.parse(value)`.
+   * Without it, the parsed value is trusted as `T`.
+   */
+  parse?: (value: unknown) => T;
+};
+
+/**
+ * Any JSON-serializable value, stored with `JSON.stringify`. Unparsable JSON,
+ * or a value that `parse` rejects, falls back to the default value (or
+ * `null`). Meant for small values: URLs and localStorage have size limits.
+ *
+ * ```ts
+ * $Json<Filter>({ defaultValue: { status: 'open' } });
+ * $Json({ parse: (value) => FilterSchema.parse(value) }); // T from parse
+ * ```
+ */
+// A generic function, unlike the data types above: `T` is chosen per call
+// (explicitly, or inferred from `defaultValue` / `parse`). The overloads
+// mirror `createDataTypeCtr`.
+export function $Json<T>(
+  options?: { defaultValue?: undefined } & JsonOptions<T>,
+): DataType<T, null>;
+export function $Json<T>(
+  options: { defaultValue: T } & JsonOptions<T>,
+): DataType<T, T>;
+export function $Json<T>(
+  options?: { defaultValue?: T } & JsonOptions<T>,
+): DataType<T, T | null> {
+  const fallback = options?.defaultValue ?? null;
+  const parse = options?.parse ?? ((value: unknown) => value as T);
+
+  return {
+    serialize: (value) => JSON.stringify(value),
+    deserialize: (serializedValue) => {
+      if (serializedValue === null || serializedValue === undefined) {
+        return fallback;
+      }
+
+      try {
+        return parse(JSON.parse(serializedValue));
+      } catch {
+        return fallback;
+      }
+    },
+  };
+}
