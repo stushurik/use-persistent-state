@@ -13,8 +13,8 @@ Full TypeScript inference included.
 ## Features
 
 - 🔒 **Type-safe schemas** with `DataType<T>` (serialize/deserialize per-field)
-- 💾 **Multiple backends**: localStorage, URL query, or your own
-- ⚛️ **React hooks**: `usePersistentState`, `useLocalStorageState`, `useSearchParamsState`
+- 💾 **Multiple backends**: localStorage, sessionStorage, URL query, or your own
+- ⚛️ **React hooks**: `usePersistentState`, `useLocalStorageState`, `useSessionStorageState`, `useSearchParamsState`
 - 🧩 **Default values** supported per-field
 - 📦 **Utility fns** for direct read/write without hooks
 
@@ -240,6 +240,14 @@ setState((prev) => ({ ...prev, theme: 'dark' }));
 // localStorage['app-settings'] === '{"theme":"dark","count":"0"}'
 ```
 
+### `useSessionStorageState`
+
+The same as `useLocalStorageState`, backed by **sessionStorage**: the data lives as long as the browser tab and is separate per tab. Good for wizards and per-tab drafts.
+
+```ts
+const [state, setState] = useSessionStorageState(schema, { key: 'checkout' });
+```
+
 ### `useSearchParamsState`
 
 Persists **each field as its own URL query param**:
@@ -300,7 +308,7 @@ const schema = {
 };
 ```
 
-### localStorage
+### localStorage and sessionStorage
 
 ```ts
 import {
@@ -312,6 +320,8 @@ const values = getPersistedLocalStorageValues(schema, { key: 'filters' });
 
 persistToLocalStorage(schema, { page: 2, filter: 'shoes' }, { key: 'filters' });
 ```
+
+`getPersistedSessionStorageValues` and `persistToSessionStorage` do the same with sessionStorage.
 
 ### URL search params
 
@@ -348,19 +358,21 @@ interface Storage {
 
 `get` is called for every field on **every render**, so the hook notices when the storage changes from outside. Keep it cheap: read from memory or from a parsed snapshot, not from a slow source.
 
-Example: a **sessionStorage** adapter that stores the state as one JSON object, like `useLocalStorageState`:
+Example: an **in-memory** storage. The state survives unmounting and remounting a component (e.g. switching tabs in the UI), but not a page reload:
 
 ```ts
 import { usePersistentState } from '@sasha.p/use-persistent-state';
 
-const sessionStorageAdapter = (key: string) => ({
-  get: (field: string): string | null =>
-    JSON.parse(sessionStorage.getItem(key) ?? '{}')[field] ?? null,
-  save: (data: Record<string, string | undefined>) =>
-    sessionStorage.setItem(key, JSON.stringify(data)),
+const memory = new Map<string, Record<string, string | undefined>>();
+
+const memoryStorage = (key: string) => ({
+  get: (field: string): string | null => memory.get(key)?.[field] ?? null,
+  save: (data: Record<string, string | undefined>) => {
+    memory.set(key, data);
+  },
 });
 
-const storage = sessionStorageAdapter('wizard');
+const storage = memoryStorage('wizard');
 
 function Wizard() {
   const [state, setState] = usePersistentState(schema, storage);

@@ -14,13 +14,16 @@ describe('public API', () => {
         'createDataTypeCtr',
         'getPersistedLocalStorageValues',
         'getPersistedSearchParams',
+        'getPersistedSessionStorageValues',
         'getValues',
         'persistSearchParams',
         'persistToLocalStorage',
+        'persistToSessionStorage',
         'serialize',
         'useLocalStorageState',
         'usePersistentState',
         'useSearchParamsState',
+        'useSessionStorageState',
       ].sort(),
     );
   });
