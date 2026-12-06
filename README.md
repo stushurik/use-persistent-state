@@ -90,13 +90,14 @@ export type DataType<T, D = null> = {
 
 ### Built-in data types
 
-| Data type      | Value      | Stored as                     | Extra options                             |
-| -------------- | ---------- | ----------------------------- | ----------------------------------------- |
-| `$String`      | `string`   | the string itself             | —                                         |
-| `$Number`      | `number`   | `String(value)`               | —                                         |
-| `$Boolean`     | `boolean`  | `"true"` / `"false"`          | —                                         |
-| `$StringArray` | `string[]` | items joined with a delimiter | `delimiter` (default `*___delimiter___*`) |
-| `$NumberArray` | `number[]` | items joined with `,`         | `invalidItems`, `parseItem`               |
+| Data type      | Value                     | Stored as                     | Extra options                             |
+| -------------- | ------------------------- | ----------------------------- | ----------------------------------------- |
+| `$String`      | `string`                  | the string itself             | —                                         |
+| `$Number`      | `number`                  | `String(value)`               | —                                         |
+| `$Boolean`     | `boolean`                 | `"true"` / `"false"`          | —                                         |
+| `$StringArray` | `string[]`                | items joined with a delimiter | `delimiter` (default `*___delimiter___*`) |
+| `$NumberArray` | `number[]`                | items joined with `,`         | `invalidItems`, `parseItem`               |
+| `$Enum`        | one of the listed strings | the string itself             | the list of values (first argument)       |
 
 Every data type can be created with or without a default value, and the type of the field follows:
 
@@ -123,6 +124,15 @@ $NumberArray({
   // parses one item; return NaN for invalid input (default: parseFloat)
   parseItem: (item) => parseInt(item, 16),
 });
+```
+
+`$Enum` limits a field to a fixed set of strings. The value type is the union of the values, and a stored value outside the list falls back to the default (or `null`):
+
+```ts
+const sort = $Enum(['asc', 'desc'], { defaultValue: 'asc' }); // 'asc' | 'desc'
+const view = $Enum(['grid', 'list']); // 'grid' | 'list' | null
+
+sort.deserialize('up'); // 'asc'
 ```
 
 Empty values (`''`, `[]`) are values, not "nothing stored" (see [Empty values](#empty-values)).
