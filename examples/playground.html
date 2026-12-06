@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>use-persistent-state playground</title>
+  </head>
+  <body>
+    <div id="root"></div>
+
+    <!-- React + ReactDOM from a CDN -->
+    <script
+      crossorigin
+      src="https://unpkg.com/react@18/umd/react.development.js"
+    ></script>
+    <script
+      crossorigin
+      src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"
+    ></script>
+
+    <!-- Babel, so the example below can use JSX without a build step -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <!-- The local UMD build (npm run build) -->
+    <script src="/dist/use-persistent-state.umd.js"></script>
+
+    <script type="text/babel">
+      const {
+        $Boolean,
+        $Number,
+        $String,
+        useLocalStorageState,
+        useSearchParamsState,
+      } = UsePersistentState;
+
+      function Settings() {
+        const [state, setState] = useLocalStorageState(
+          {
+            name: $String({ defaultValue: 'Guest' }),
+            darkMode: $Boolean({ defaultValue: false }),
+          },
+          { key: 'playground-settings' },
+        );
+
+        return (
+          <section>
+            <h2>useLocalStorageState</h2>
+            <input
+              value={state.name}
+              onChange={(e) =>
+                setState((prev) => ({ ...prev, name: e.target.value }))
+              }
+            />
+            <label>
+              <input
+                type="checkbox"
+                checked={state.darkMode}
+                onChange={() =>
+                  setState((prev) => ({ ...prev, darkMode: !prev.darkMode }))
+                }
+              />
+              dark mode
+            </label>
+            <pre>{JSON.stringify(state)}</pre>
+          </section>
+        );
+      }
+
+      function Filters() {
+        const [state, setState] = useSearchParamsState({
+          page: $Number({ defaultValue: 1 }),
+          query: $String(),
+        });
+
+        return (
+          <section>
+            <h2>useSearchParamsState</h2>
+            <input
+              placeholder="query"
+              value={state.query ?? ''}
+              onChange={(e) =>
+                setState((prev) => ({ ...prev, query: e.target.value }))
+              }
+            />
+            <button
+              onClick={() =>
+                setState((prev) => ({ ...prev, page: prev.page + 1 }))
+              }
+            >
+              next page
+            </button>
+            <pre>{JSON.stringify(state)}</pre>
+          </section>
+        );
+      }
+
+      ReactDOM.createRoot(document.getElementById('root')).render(
+        <>
+          <Settings />
+          <Filters />
+        </>,
+      );
+    </script>
+  </body>
+</html>
