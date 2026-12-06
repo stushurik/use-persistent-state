@@ -13,7 +13,6 @@ No breaking changes: existing code keeps working as before. The one visible diff
 - `$NumberArray` options `invalidItems: 'fallback' | 'skip'` and `parseItem` ([#20](https://github.com/stushurik/use-persistent-state/pull/20)).
 - `DataType.serialize` / `deserialize` receive an optional `context` argument (`{ emptyValues }`). Existing custom data types don't need changes.
 - New exported types: `NumberArrayOptions`, `EmptyValues`, `EmptyValuesOption`, `DataTypeContext`.
-- The hooks follow external storage changes: browser back/forward, a changed `key` in `useLocalStorageState`, and custom storages that return new values ([#6](https://github.com/stushurik/use-persistent-state/issues/6), [#7](https://github.com/stushurik/use-persistent-state/issues/7)). A custom storage's `get` is now called on every render, so it should be cheap.
 
 ### Deprecated
 
