@@ -23,5 +23,6 @@ export {
   type SchemaFromData,
   type InferFromSchema,
   type DataTypeContext,
+  type WriteOptions,
 } from './types';
 export { getValues, serialize } from './utils';

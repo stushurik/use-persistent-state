@@ -3,6 +3,7 @@ import {
   InferFromSchema,
   DataType,
   ReadonlyStorage,
+  WriteOptions,
 } from './types';
 
 /*
@@ -53,10 +54,12 @@ export function getValues<
 export function serialize<S extends Record<string, DataType<any, unknown>>>(
   schema: S,
   data: InferFromSchema<S>,
+  options?: WriteOptions,
 ): Record<keyof S, string | undefined>;
 export function serialize<T extends object>(
   schema: SchemaFromData<T>,
   data: T,
+  options?: WriteOptions,
 ): Record<keyof T, string | undefined>;
 export function serialize<
   S extends Record<string, DataType<any>>,
@@ -64,15 +67,27 @@ export function serialize<
 >(
   schema: S & { [K in keyof T]: DataType<T[K]> },
   data: T,
+  options?: WriteOptions,
 ): Record<keyof T, string | undefined> {
-  return Object.keys(schema).reduce(
-    (acc, key) => ({
-      ...acc,
-      [key]:
-        data[key] !== undefined && data[key] !== null
-          ? schema[key].serialize(data[key])
-          : undefined,
-    }),
-    {} as Record<keyof T, string | undefined>,
-  );
+  // what a missing field reads as; null for fields without a default
+  const defaults = options?.omitDefaults
+    ? getValues<T>(schema, { get: () => null })
+    : undefined;
+
+  return Object.keys(schema).reduce((acc, key) => {
+    const value = data[key];
+
+    if (value === undefined || value === null) {
+      return { ...acc, [key]: undefined };
+    }
+
+    const serialized = schema[key].serialize(value);
+    const defaultValue = defaults?.[key];
+    const isDefault =
+      defaultValue !== undefined &&
+      defaultValue !== null &&
+      schema[key].serialize(defaultValue) === serialized;
+
+    return { ...acc, [key]: isDefault ? undefined : serialized };
+  }, {} as Record<keyof T, string | undefined>);
 }

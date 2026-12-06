@@ -197,6 +197,20 @@ describe('persistSearchParams', () => {
     ).toEqual({ utm_source: 'mail', tab: 'reviews', page: '2' });
   });
 
+  it('should remove a field set to its default with omitDefaults, keeping other params', () => {
+    window.history.replaceState(null, '', '/list?utm_source=mail&page=5');
+
+    persistSearchParams(
+      { page: $Number({ defaultValue: 1 }), filter: $String() },
+      { page: 1, filter: 'shoes' },
+      { omitDefaults: true },
+    );
+
+    expect(
+      Object.fromEntries(new URLSearchParams(window.location.search)),
+    ).toEqual({ utm_source: 'mail', filter: 'shoes' });
+  });
+
   it('should write the same URL as the hook', () => {
     const start = '/list?utm_source=mail&page=1';
     const data = { page: 3, query: 'q', archived: false, tags: ['a'] };

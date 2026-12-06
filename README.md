@@ -274,6 +274,19 @@ The backend-agnostic hook that powers the others. Use it with your own storage (
 const [state, setState] = usePersistentState(schema, storage);
 ```
 
+### Leaving defaults out of the storage
+
+By default every field is written, including fields that equal their default (`?page=1`). Pass `omitDefaults: true` to leave those out: they're removed from the URL or left out of the localStorage object. Reading a missing field gives the default, so the state is the same.
+
+```ts
+const [state, setState] = useSearchParamsState(schema, { omitDefaults: true });
+
+setState((prev) => ({ ...prev, page: 2 })); // ?page=2
+setState((prev) => ({ ...prev, page: 1 })); // page=1 is the default: the param is removed
+```
+
+The option is available on every hook (`usePersistentState` takes it as the third argument) and every non-hook helper, including `serialize`. Values are compared in their serialized form, so it also works for arrays and custom data types. Fields without a default are always written.
+
 ---
 
 ## Non-hook Utilities

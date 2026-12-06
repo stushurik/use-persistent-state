@@ -1,7 +1,12 @@
 import { useCallback } from 'react';
 
 import { isBrowser } from './environment';
-import { DataType, SchemaFromData, InferFromSchema } from './types';
+import {
+  DataType,
+  SchemaFromData,
+  InferFromSchema,
+  WriteOptions,
+} from './types';
 import { usePersistentState } from './usePersistentState';
 import {
   useSearchParams,
@@ -9,6 +14,8 @@ import {
   setURLSearchParams,
 } from './useSearchParams';
 import { getValues, serialize } from './utils';
+
+type SearchParamsOptions = SetQueryOptions & WriteOptions;
 
 /**
  * The current query params with the serialized schema fields applied: fields
@@ -34,14 +41,14 @@ const mergeWithCurrentParams = (data: Record<string, string | undefined>) => {
 // utils.ts).
 export function useSearchParamsState<T extends object>(
   schema: SchemaFromData<T>,
-  options?: SetQueryOptions,
+  options?: SearchParamsOptions,
 ): ReturnType<typeof usePersistentState<T>>;
 export function useSearchParamsState<
   S extends Record<string, DataType<any, unknown>>,
   T extends InferFromSchema<S> = InferFromSchema<S>,
 >(
   schema: S & { [K in keyof T]: DataType<T[K], unknown> },
-  options?: SetQueryOptions,
+  options?: SearchParamsOptions,
 ): ReturnType<typeof usePersistentState> {
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -55,10 +62,14 @@ export function useSearchParamsState<
     [setSearchParams],
   );
 
-  return usePersistentState(schema, {
-    get: searchParams.get.bind(searchParams),
-    save,
-  });
+  return usePersistentState(
+    schema,
+    {
+      get: searchParams.get.bind(searchParams),
+      save,
+    },
+    { omitDefaults: options?.omitDefaults },
+  );
 }
 
 export function getPersistedValues<T extends object>(
@@ -82,12 +93,12 @@ export function getPersistedValues<
 export function persistValues<S extends Record<string, DataType<any, unknown>>>(
   schema: S,
   data: InferFromSchema<S>,
-  options?: SetQueryOptions,
+  options?: SearchParamsOptions,
 ): void;
 export function persistValues<T extends object>(
   schema: SchemaFromData<T>,
   data: T,
-  options?: SetQueryOptions,
+  options?: SearchParamsOptions,
 ): void;
 export function persistValues<
   S extends Record<string, DataType<any>>,
@@ -95,10 +106,10 @@ export function persistValues<
 >(
   schema: S & { [K in keyof T]: DataType<T[K]> },
   data: T,
-  options?: SetQueryOptions,
+  options?: SearchParamsOptions,
 ): void {
   // like the hook: only the schema's fields change, other params are kept
-  setURLSearchParams(mergeWithCurrentParams(serialize(schema, data)), {
+  setURLSearchParams(mergeWithCurrentParams(serialize(schema, data, options)), {
     replace: options?.replace,
   });
 }
