@@ -1,3 +1,5 @@
+import type { DataTypeContext } from './emptyValues';
+
 /**
  * Read side of a storage backend. `get` returns the serialized value of one
  * schema field, or `null` if it has none.
@@ -34,14 +36,22 @@ export interface Storage<Key = string> extends ReadonlyStorage<Key> {
  * `serialize` takes `NonNullable<T>`: missing values (`null` / `undefined`)
  * are never passed to it, because `serialize()` in utils leaves them out.
  *
+ * `context` carries the `emptyValues` mode. The hooks and helpers always pass
+ * it; it's optional so that data types written before it existed (taking one
+ * parameter) still fit, and so that calling a data type directly defaults to
+ * the legacy behaviour.
+ *
  * Both members use method syntax on purpose. Method parameters are checked
  * bivariantly, which is what lets a `DataType<string, null>` (from `$String()`)
  * be assigned where a `DataType<string | null, string | null>` is expected
  * (see `SchemaFromData`).
  */
 export type DataType<T, D = null> = {
-  serialize(value: NonNullable<T>): string;
-  deserialize(serializedValue?: string | null | undefined): T | D;
+  serialize(value: NonNullable<T>, context?: DataTypeContext): string;
+  deserialize(
+    serializedValue?: string | null | undefined,
+    context?: DataTypeContext,
+  ): T | D;
 };
 
 /**
