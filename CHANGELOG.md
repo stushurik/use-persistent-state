@@ -1,0 +1,44 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [1.1.0] - 2026-12-06
+
+No breaking changes: existing code keeps working as before. The one visible difference is a one-time deprecation warning in development (see **Deprecated**).
+
+### Added
+
+- `emptyValues: 'legacy' | 'preserve'` option for all hooks and helpers. With `'preserve'`, empty values are kept instead of being treated as missing: `''` round-trips, `[]` and `['']` are stored as `'[]'` / `"['']"`, and the literal string `'null'` stays a string ([#12](https://github.com/stushurik/use-persistent-state/issues/12)). `usePersistentState` takes it as a new optional third argument.
+- `$NumberArray` options `invalidItems: 'fallback' | 'skip'` and `parseItem` ([#20](https://github.com/stushurik/use-persistent-state/pull/20)).
+- `DataType.serialize` / `deserialize` receive an optional `context` argument (`{ emptyValues }`). Existing custom data types don't need changes.
+- New exported types: `NumberArrayOptions`, `EmptyValues`, `EmptyValuesOption`, `DataTypeContext`.
+- The hooks follow external storage changes: browser back/forward, a changed `key` in `useLocalStorageState`, and custom storages that return new values ([#6](https://github.com/stushurik/use-persistent-state/issues/6), [#7](https://github.com/stushurik/use-persistent-state/issues/7)). A custom storage's `get` is now called on every render, so it should be cheap.
+
+### Deprecated
+
+- `emptyValues: 'legacy'`, which is still the default. Using it logs a one-time `console.warn` outside production (`NODE_ENV !== 'production'`). Pass `emptyValues: 'preserve'` to opt in to the new behaviour and silence the warning. The default will change to `'preserve'` in 2.0.0.
+
+### Fixed
+
+- `$NumberArray()` without `defaultValue` returned strings instead of numbers ([#2](https://github.com/stushurik/use-persistent-state/issues/2)).
+- `null` values were written as the literal string `"null"` (`?filter=null`, `NaN` after a reload) ([#3](https://github.com/stushurik/use-persistent-state/issues/3)).
+- Writing search params dropped `location.hash` and wiped `history.state`, which routers rely on ([#4](https://github.com/stushurik/use-persistent-state/issues/4)).
+- Corrupted or unavailable localStorage crashed rendering. The hooks now fall back to defaults ([#5](https://github.com/stushurik/use-persistent-state/issues/5)).
+- `setState` kept using the schema from the first render ([#8](https://github.com/stushurik/use-persistent-state/issues/8)).
+- The hooks and helpers crashed during server-side rendering. On the server they now return defaults and don't write anything ([#9](https://github.com/stushurik/use-persistent-state/issues/9)).
+- `$Number` / `$NumberArray` returned `NaN` for non-numeric input instead of the fallback ([#10](https://github.com/stushurik/use-persistent-state/issues/10)).
+- TypeScript: `createDataTypeCtr` extra options (such as `$StringArray`'s `delimiter`) couldn't be passed without `defaultValue` ([#22](https://github.com/stushurik/use-persistent-state/issues/22)).
+- TypeScript: `serialize`, `persistToLocalStorage` and `persistSearchParams` rejected schemas with nullable fields ([#25](https://github.com/stushurik/use-persistent-state/issues/25)).
+
+### Changed
+
+- No runtime dependencies: `lodash.pickby` was removed. The ES bundle shrank from 24 kB to about 8 kB (2.6 kB gzipped).
+- The package is marked `sideEffects: false`, and the published tarball no longer contains test type declarations.
+- The README was rewritten: correct export names, working examples, and documentation of the `setState` replace semantics, empty values and SSR.
+
+## [1.0.0] - [1.0.6] - 2025-08-19 to 2026-03-10
+
+Initial releases. See the [git history](https://github.com/stushurik/use-persistent-state/commits/v1.0.6) for details.
+
+[1.1.0]: https://github.com/stushurik/use-persistent-state/compare/v1.0.6...v1.1.0
