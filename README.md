@@ -13,8 +13,8 @@ Full TypeScript inference included.
 ## Features
 
 - 🔒 **Type-safe schemas** with `DataType<T>` (serialize/deserialize per-field)
-- 💾 **Multiple backends**: localStorage, URL query, or your own
-- ⚛️ **React hooks**: `usePersistentState`, `useLocalStorageState`, `useSearchParamsState`
+- 💾 **Multiple backends**: localStorage, sessionStorage, URL query, or your own
+- ⚛️ **React hooks**: `usePersistentState`, `useLocalStorageState`, `useSessionStorageState`, `useSearchParamsState`
 - 🧩 **Default values** supported per-field
 - 📦 **Utility fns** for direct read/write without hooks
 
@@ -90,13 +90,16 @@ export type DataType<T, D = null> = {
 
 ### Built-in data types
 
-| Data type      | Value      | Stored as                     | Extra options                             |
-| -------------- | ---------- | ----------------------------- | ----------------------------------------- |
-| `$String`      | `string`   | the string itself             | —                                         |
-| `$Number`      | `number`   | `String(value)`               | —                                         |
-| `$Boolean`     | `boolean`  | `"true"` / `"false"`          | —                                         |
-| `$StringArray` | `string[]` | items joined with a delimiter | `delimiter` (default `*___delimiter___*`) |
-| `$NumberArray` | `number[]` | items joined with `,`         | `invalidItems`, `parseItem`               |
+| Data type      | Value                     | Stored as                     | Extra options                             |
+| -------------- | ------------------------- | ----------------------------- | ----------------------------------------- |
+| `$String`      | `string`                  | the string itself             | —                                         |
+| `$Number`      | `number`                  | `String(value)`               | —                                         |
+| `$Boolean`     | `boolean`                 | `"true"` / `"false"`          | —                                         |
+| `$StringArray` | `string[]`                | items joined with a delimiter | `delimiter` (default `*___delimiter___*`) |
+| `$NumberArray` | `number[]`                | items joined with `,`         | `invalidItems`, `parseItem`               |
+| `$Enum`        | one of the listed strings | the string itself             | the list of values (first argument)       |
+| `$Date`        | `Date`                    | ISO string (`toISOString()`)  | `format: 'timestamp'` (ms since epoch)    |
+| `$Json`        | any JSON value (`T`)      | `JSON.stringify(value)`       | `parse` (validate the parsed value)       |
 
 Every data type can be created with or without a default value, and the type of the field follows:
 
@@ -123,6 +126,24 @@ $NumberArray({
   // parses one item; return NaN for invalid input (default: parseFloat)
   parseItem: (item) => parseInt(item, 16),
 });
+```
+
+`$Enum` limits a field to a fixed set of strings. The value type is the union of the values, and a stored value outside the list falls back to the default (or `null`):
+
+```ts
+const sort = $Enum(['asc', 'desc'], { defaultValue: 'asc' }); // 'asc' | 'desc'
+const view = $Enum(['grid', 'list']); // 'grid' | 'list' | null
+
+sort.deserialize('up'); // 'asc'
+```
+
+`$Date` and `$Json` fall back to the default (or `null`) for values they can't read. `$Date` reads both formats, whichever it writes: an all-digits value is a timestamp, anything else is parsed by `new Date()`. `$Json` is meant for small values, since URLs and localStorage have size limits. Its `T` comes from a type argument, `defaultValue` or `parse`. `parse` lets you validate the parsed data with any schema library: throw to reject it.
+
+```ts
+const from = $Date(); // Date | null, stored as '2026-12-06T10:30:00.000Z'
+const to = $Date({ format: 'timestamp' }); // stored as '1796553000000': shorter in URLs
+const filter = $Json<Filter>({ defaultValue: { status: 'open' } }); // Filter
+const checked = $Json({ parse: (value) => FilterSchema.parse(value) }); // T from parse, or null
 ```
 
 Empty values (`''`, `[]`) are values, not "nothing stored" (see [Empty values](#empty-values)).
@@ -240,6 +261,14 @@ setState((prev) => ({ ...prev, theme: 'dark' }));
 // localStorage['app-settings'] === '{"theme":"dark","count":"0"}'
 ```
 
+### `useSessionStorageState`
+
+The same as `useLocalStorageState`, backed by **sessionStorage**: the data lives as long as the browser tab and is separate per tab. Good for wizards and per-tab drafts.
+
+```ts
+const [state, setState] = useSessionStorageState(schema, { key: 'checkout' });
+```
+
 ### `useSearchParamsState`
 
 Persists **each field as its own URL query param**:
@@ -300,7 +329,7 @@ const schema = {
 };
 ```
 
-### localStorage
+### localStorage and sessionStorage
 
 ```ts
 import {
@@ -312,6 +341,8 @@ const values = getPersistedLocalStorageValues(schema, { key: 'filters' });
 
 persistToLocalStorage(schema, { page: 2, filter: 'shoes' }, { key: 'filters' });
 ```
+
+`getPersistedSessionStorageValues` and `persistToSessionStorage` do the same with sessionStorage.
 
 ### URL search params
 
@@ -350,19 +381,21 @@ interface Storage {
 
 The `Storage` and `ReadonlyStorage` types are exported for typing your own storages. To connect a router (Next.js, TanStack Router, ...), see **[Writing an adapter](docs/adapters.md)**: the full contract and a Next.js App Router recipe.
 
-Example: a **sessionStorage** adapter that stores the state as one JSON object, like `useLocalStorageState`:
+Example: an **in-memory** storage. The state survives unmounting and remounting a component (e.g. switching tabs in the UI), but not a page reload:
 
 ```ts
 import { usePersistentState } from '@sasha.p/use-persistent-state';
 
-const sessionStorageAdapter = (key: string) => ({
-  get: (field: string): string | null =>
-    JSON.parse(sessionStorage.getItem(key) ?? '{}')[field] ?? null,
-  save: (data: Record<string, string | undefined>) =>
-    sessionStorage.setItem(key, JSON.stringify(data)),
+const memory = new Map<string, Record<string, string | undefined>>();
+
+const memoryStorage = (key: string) => ({
+  get: (field: string): string | null => memory.get(key)?.[field] ?? null,
+  save: (data: Record<string, string | undefined>) => {
+    memory.set(key, data);
+  },
 });
 
-const storage = sessionStorageAdapter('wizard');
+const storage = memoryStorage('wizard');
 
 function Wizard() {
   const [state, setState] = usePersistentState(schema, storage);

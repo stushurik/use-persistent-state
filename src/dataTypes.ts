@@ -215,3 +215,143 @@ export const $Boolean = createDataTypeCtr<boolean>((options) => {
       serializedValue ? serializedValue === 'true' : null,
   };
 });
+
+// Blocks inference from a position, so that `V` comes from `values` only and
+// a `defaultValue` outside the list is an error instead of widening `V`.
+// (TypeScript 5.4's `NoInfer` does the same; this works in older versions.)
+type NoInferFrom<T> = [T][T extends unknown ? 0 : never];
+
+/**
+ * A field limited to a fixed set of strings, e.g. `sort=asc|desc`. The value
+ * type is the union of the values. A stored value that isn't in the list
+ * falls back to the default value (or `null`), like an invalid number does.
+ *
+ * ```ts
+ * $Enum(['asc', 'desc'], { defaultValue: 'asc' }); // 'asc' | 'desc'
+ * $Enum(['grid', 'list']);                         // 'grid' | 'list' | null
+ * ```
+ */
+// `V extends string` keeps the literal types of an array literal, so no
+// `as const` is needed. The overloads mirror `createDataTypeCtr`.
+export function $Enum<V extends string>(
+  values: readonly V[],
+  options?: { defaultValue?: undefined },
+): DataType<V, null>;
+export function $Enum<V extends string>(
+  values: readonly V[],
+  options: { defaultValue: NoInferFrom<V> },
+): DataType<V, V>;
+export function $Enum<V extends string>(
+  values: readonly V[],
+  options?: { defaultValue?: V },
+): DataType<V, V | null> {
+  const allowed = new Set<string>(values);
+  const fallback = options?.defaultValue ?? null;
+
+  return {
+    serialize: String,
+    deserialize: (serializedValue) =>
+      serializedValue !== null &&
+      serializedValue !== undefined &&
+      allowed.has(serializedValue)
+        ? (serializedValue as V)
+        : fallback,
+  };
+}
+
+export type DateOptions = {
+  /**
+   * How a date is written: `'iso'` (default) as `toISOString()`, readable in
+   * storage; `'timestamp'` as milliseconds since the epoch, short in URLs
+   * (`?from=1796553000000` instead of `?from=2026-12-06T10%3A30%3A00.000Z`).
+   * Both formats are read either way.
+   */
+  format?: 'iso' | 'timestamp';
+};
+
+/** A timestamp: an optional minus sign and digits only. */
+const TIMESTAMP_PATTERN = /^-?\d+$/;
+
+/**
+ * A `Date`, stored as an ISO string or, with `format: 'timestamp'`, as
+ * milliseconds since the epoch. Both formats are read: an all-digits value is
+ * a timestamp (so a year alone, `'2026'`, is not read as a year), anything
+ * else is parsed by `new Date()`. An unparsable value falls back to the
+ * default value (or `null`). An invalid `Date` (`new Date('x')`) is stored as
+ * `''`, which reads back as the fallback.
+ */
+export const $Date = createDataTypeCtr<Date, DateOptions>((options) => {
+  const fallback = options?.defaultValue ?? null;
+  const format = options?.format ?? 'iso';
+
+  return {
+    serialize: (value) => {
+      if (Number.isNaN(value.getTime())) return '';
+
+      return format === 'timestamp'
+        ? String(value.getTime())
+        : value.toISOString();
+    },
+    deserialize: (serializedValue) => {
+      if (!serializedValue) return fallback;
+
+      const date = new Date(
+        TIMESTAMP_PATTERN.test(serializedValue)
+          ? Number(serializedValue)
+          : serializedValue,
+      );
+
+      return Number.isNaN(date.getTime()) ? fallback : date;
+    },
+  };
+});
+
+export type JsonOptions<T> = {
+  /**
+   * Validates (and may transform) the parsed JSON; throw for invalid data.
+   * Use it to plug in a schema library, e.g. `parse: (value) => Filter.parse(value)`.
+   * Without it, the parsed value is trusted as `T`.
+   */
+  parse?: (value: unknown) => T;
+};
+
+/**
+ * Any JSON-serializable value, stored with `JSON.stringify`. Unparsable JSON,
+ * or a value that `parse` rejects, falls back to the default value (or
+ * `null`). Meant for small values: URLs and localStorage have size limits.
+ *
+ * ```ts
+ * $Json<Filter>({ defaultValue: { status: 'open' } });
+ * $Json({ parse: (value) => FilterSchema.parse(value) }); // T from parse
+ * ```
+ */
+// A generic function, unlike the data types above: `T` is chosen per call
+// (explicitly, or inferred from `defaultValue` / `parse`). The overloads
+// mirror `createDataTypeCtr`.
+export function $Json<T>(
+  options?: { defaultValue?: undefined } & JsonOptions<T>,
+): DataType<T, null>;
+export function $Json<T>(
+  options: { defaultValue: T } & JsonOptions<T>,
+): DataType<T, T>;
+export function $Json<T>(
+  options?: { defaultValue?: T } & JsonOptions<T>,
+): DataType<T, T | null> {
+  const fallback = options?.defaultValue ?? null;
+  const parse = options?.parse ?? ((value: unknown) => value as T);
+
+  return {
+    serialize: (value) => JSON.stringify(value),
+    deserialize: (serializedValue) => {
+      if (serializedValue === null || serializedValue === undefined) {
+        return fallback;
+      }
+
+      try {
+        return parse(JSON.parse(serializedValue));
+      } catch {
+        return fallback;
+      }
+    },
+  };
+}

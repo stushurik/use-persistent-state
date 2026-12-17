@@ -7,6 +7,9 @@ describe('public API', () => {
     expect(Object.keys(api).sort()).toEqual(
       [
         '$Boolean',
+        '$Date',
+        '$Json',
+        '$Enum',
         '$Number',
         '$NumberArray',
         '$String',
@@ -14,13 +17,16 @@ describe('public API', () => {
         'createDataTypeCtr',
         'getPersistedLocalStorageValues',
         'getPersistedSearchParams',
+        'getPersistedSessionStorageValues',
         'getValues',
         'persistSearchParams',
         'persistToLocalStorage',
+        'persistToSessionStorage',
         'serialize',
         'useLocalStorageState',
         'usePersistentState',
         'useSearchParamsState',
+        'useSessionStorageState',
       ].sort(),
     );
   });

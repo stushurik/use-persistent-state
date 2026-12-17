@@ -4,8 +4,13 @@ export {
   $Boolean,
   $Number,
   $NumberArray,
+  $Enum,
+  $Date,
+  $Json,
   createDataTypeCtr,
   type NumberArrayOptions,
+  type DateOptions,
+  type JsonOptions,
 } from './dataTypes';
 export { usePersistentState } from './usePersistentState';
 export {
@@ -18,6 +23,11 @@ export {
   getPersistedValues as getPersistedLocalStorageValues,
   persistValues as persistToLocalStorage,
 } from './useLocalStorageState';
+export {
+  useSessionStorageState,
+  getPersistedValues as getPersistedSessionStorageValues,
+  persistValues as persistToSessionStorage,
+} from './useSessionStorageState';
 export {
   type DataType,
   type SchemaFromData,
