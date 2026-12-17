@@ -9,7 +9,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - `omitDefaults` option for all hooks, helpers and `serialize`: fields equal to their default aren't written (no `?page=1` in the URL). Off by default ([#50](https://github.com/stushurik/use-persistent-state/issues/50)).
 - The hooks follow external storage changes: browser back/forward, a changed `key` in `useLocalStorageState`, and custom storages returning new values ([#6](https://github.com/stushurik/use-persistent-state/issues/6), [#7](https://github.com/stushurik/use-persistent-state/issues/7)).
-- `WriteOptions` type.
+- `$Enum(values, options?)` data type for a fixed set of strings, e.g. `sort=asc|desc`. The field type is the union of the values, and a value outside the list falls back ([#41](https://github.com/stushurik/use-persistent-state/issues/41)).
+- `$Date` data type, stored as an ISO string or, with `format: 'timestamp'`, as milliseconds; both formats are read ([#42](https://github.com/stushurik/use-persistent-state/issues/42)).
+- `$Json<T>` data type for small JSON values, with an optional `parse` to validate the parsed value (e.g. with a schema library) ([#42](https://github.com/stushurik/use-persistent-state/issues/42)).
+- `useSessionStorageState`, `getPersistedSessionStorageValues` and `persistToSessionStorage`: the localStorage API backed by sessionStorage ([#43](https://github.com/stushurik/use-persistent-state/issues/43)).
+- `version` and `migrate` options for localStorage and sessionStorage: the version is stored as `__v` next to the data, and data of another version is migrated once or ignored. Opt-in: without `version` the stored format is unchanged ([#44](https://github.com/stushurik/use-persistent-state/issues/44)).
+- A guide to writing adapters for routers (with a Next.js App Router recipe): [docs/adapters.md](./docs/adapters.md) ([#45](https://github.com/stushurik/use-persistent-state/issues/45)).
+- New exported types: `WriteOptions`, `Storage`, `ReadonlyStorage`, `DateOptions`, `JsonOptions`.
 
 ### Fixed
 
