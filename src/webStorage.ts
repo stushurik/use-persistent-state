@@ -19,7 +19,30 @@ import { getValues, serialize } from './utils';
 
 export type WebStorageArea = 'localStorage' | 'sessionStorage';
 
-export type WebStorageOptions = { key: string } & WriteOptions;
+/** Serialized fields as stored: one string per schema field. */
+export type StoredFields = Record<string, string | undefined>;
+
+export type VersionOptions = {
+  /**
+   * The version of the stored data's format. When set, it's stored next to
+   * the data (`{ "__v": 2, ...fields }`), and data with another version is
+   * passed to `migrate` (or ignored, if there's no `migrate`). Data stored
+   * without a version counts as version `0`. Without `version` the stored
+   * format is unchanged.
+   */
+  version?: number;
+  /**
+   * Converts stored data of another version (`storedVersion`) to the current
+   * one. It gets and returns the serialized fields (strings). The result is
+   * written back once. If it throws, the defaults are used.
+   */
+  migrate?: (stored: StoredFields, storedVersion: number) => StoredFields;
+};
+
+export type WebStorageOptions = { key: string } & WriteOptions & VersionOptions;
+
+/** The property that holds the version; a schema can't use it as a field. */
+const VERSION_FIELD = '__v';
 
 /**
  * Returns the object stored under `key`, or `null` if there is nothing usable:
@@ -61,6 +84,53 @@ export function writeToWebStorage(
   }
 }
 
+/** Writes `data`, with the version first if there is one. */
+function writeFields(
+  area: WebStorageArea,
+  key: string,
+  data: object,
+  version: number | undefined,
+) {
+  writeToWebStorage(
+    area,
+    key,
+    version === undefined ? data : { [VERSION_FIELD]: version, ...data },
+  );
+}
+
+/**
+ * The stored fields for the current version: as stored when there's no
+ * `version`, migrated (and written back) when the stored version differs,
+ * and `null` when nothing usable is stored.
+ */
+function readFields(
+  area: WebStorageArea,
+  { key, version, migrate }: WebStorageOptions,
+): Record<string, any> | null {
+  const parsed = readFromWebStorage(area, key);
+
+  if (parsed === null || version === undefined) return parsed;
+
+  // data stored without a version (1.x, or before `version` was added) is 0
+  const { [VERSION_FIELD]: storedVersion = 0, ...fields } = parsed;
+
+  if (typeof storedVersion !== 'number' || !Number.isFinite(storedVersion)) {
+    return null;
+  }
+  if (storedVersion === version) return fields;
+  if (!migrate) return null;
+
+  try {
+    const migrated = migrate(fields, storedVersion);
+
+    writeFields(area, key, migrated, version);
+
+    return migrated;
+  } catch {
+    return null;
+  }
+}
+
 /** One field of the stored object; `null` if it's missing. */
 function readField(
   parsed: Record<PropertyKey, unknown>,
@@ -81,12 +151,14 @@ export function useWebStorageState<
 >(
   area: WebStorageArea,
   schema: S & { [K in keyof T]: DataType<T[K], unknown> },
-  { key, omitDefaults }: WebStorageOptions,
+  options: WebStorageOptions,
   getEmptyValue: () => object,
 ): ReturnType<typeof usePersistentState> {
+  const { key, version, omitDefaults } = options;
+  // a migration runs at most once per key: the first read writes the
+  // migrated data back with the current version
   const readParsed = (): Record<keyof T, string | undefined> =>
-    readFromWebStorage(area, key) ??
-    JSON.parse(JSON.stringify(getEmptyValue()));
+    readFields(area, options) ?? JSON.parse(JSON.stringify(getEmptyValue()));
 
   const [stored, setStored] = useState(() => ({ key, parsed: readParsed() }));
 
@@ -103,9 +175,9 @@ export function useWebStorageState<
   const save = useCallback(
     (data: Record<keyof T, string | undefined>) => {
       setStored({ key, parsed: data });
-      writeToWebStorage(area, key, data);
+      writeFields(area, key, data, version);
     },
-    [area, key],
+    [area, key, version],
   );
 
   return usePersistentState(
@@ -121,9 +193,9 @@ export function useWebStorageState<
 export function getPersistedWebStorageValues<T extends object>(
   area: WebStorageArea,
   schema: SchemaFromData<T>,
-  { key }: WebStorageOptions,
+  options: WebStorageOptions,
 ): T {
-  const parsed = readFromWebStorage(area, key) ?? {};
+  const parsed = readFields(area, options) ?? {};
 
   return getValues<T>(schema, {
     get: (schemaKey) => readField(parsed, schemaKey),
@@ -134,7 +206,7 @@ export function persistWebStorageValues<T extends object>(
   area: WebStorageArea,
   schema: SchemaFromData<T>,
   data: T,
-  { key, omitDefaults }: WebStorageOptions,
+  { key, version, omitDefaults }: WebStorageOptions,
 ) {
-  writeToWebStorage(area, key, serialize<T>(schema, data, { omitDefaults }));
+  writeFields(area, key, serialize<T>(schema, data, { omitDefaults }), version);
 }
