@@ -2,11 +2,13 @@
 
 A tiny, **type-safe** toolkit for persisting React state to different backends using declarative schemas. Define how each field is serialized/deserialized once, and reuse the same schema with:
 
-- **LocalStorage**
 - **URL Search Params**
+- **localStorage** and **sessionStorage**
 - **Custom storages**
 
 Full TypeScript inference included.
+
+**[Live demo](https://stackblitz.com/github/stushurik/use-persistent-state/tree/main/examples/demo)**: one schema with the URL, localStorage and sessionStorage side by side. See also [Recipes](#recipes) and [Comparison](#comparison).
 
 ---
 
@@ -467,6 +469,113 @@ Version 2 removes the `emptyValues` option: its `'preserve'` mode is now the onl
 ## Server-side rendering
 
 The hooks don't access `window` or `localStorage` on the server: they render with defaults, getters return defaults, and writers do nothing. On the client, the first render reads the real storage, so if it differs from the defaults React reports a hydration mismatch for the affected output.
+
+---
+
+## Recipes
+
+### Pagination and filters in the URL
+
+Shareable, bookmarkable, and back/forward-friendly. `omitDefaults` keeps the URL short (no `?page=1`):
+
+```tsx
+const filtersSchema = {
+  query: $String(),
+  sort: $Enum(['newest', 'price'], { defaultValue: 'newest' }),
+  page: $Number({ defaultValue: 1 }),
+  tags: $StringArray({ defaultValue: [], delimiter: ',' }),
+};
+
+function ProductList() {
+  const [filters, setFilters] = useSearchParamsState(filtersSchema, {
+    omitDefaults: true,
+  });
+
+  // a new search starts from the first page
+  const search = (query: string) =>
+    setFilters((prev) => ({ ...prev, query, page: 1 }));
+
+  // ...fetch with `filters`, e.g. `?query=shoes&sort=price&page=2`
+}
+```
+
+### User settings in localStorage
+
+Survive reloads; `version` lets you change the schema later without breaking stored data (see [Versioning stored data](#versioning-stored-data)):
+
+```tsx
+const settingsSchema = {
+  theme: $Enum(['light', 'dark', 'system'], { defaultValue: 'system' }),
+  pageSize: $Number({ defaultValue: 20 }),
+};
+
+function SettingsForm() {
+  const [settings, setSettings] = useLocalStorageState(settingsSchema, {
+    key: 'settings',
+    version: 1,
+  });
+
+  const toggleDark = () =>
+    setSettings((prev) => ({
+      ...prev,
+      theme: prev.theme === 'dark' ? 'light' : 'dark',
+    }));
+
+  // ...
+}
+```
+
+### A multi-step form in sessionStorage
+
+The progress survives a reload but stays in its tab, and two tabs can fill in two forms:
+
+```tsx
+const wizardSchema = {
+  step: $Number({ defaultValue: 1 }),
+  email: $String(),
+  plan: $Enum(['free', 'pro']),
+  acceptedAt: $Date(),
+};
+
+function SignupWizard() {
+  const [form, setForm] = useSessionStorageState(wizardSchema, {
+    key: 'signup',
+  });
+
+  const next = () => setForm((prev) => ({ ...prev, step: prev.step + 1 }));
+  // the defaults: step 1, everything else null
+  const reset = () => setForm({});
+
+  // ...
+}
+```
+
+---
+
+## Comparison
+
+Libraries that solve parts of the same problem, as documented in December 2026. Choose by where the state lives and how much else you need:
+
+|                                  | use-persistent-state                                                                                                                      | [nuqs](https://nuqs.dev)                                   | [use-local-storage-state](https://github.com/astoilkov/use-local-storage-state) | [zustand `persist`](https://zustand.docs.pmnd.rs/) |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------- | -------------------------------------------------- |
+| What it persists                 | one component's state                                                                                                                     | one URL query param per hook (or a group)                  | one value per key                                                               | a global store                                     |
+| URL query                        | ✅                                                                                                                                        | ✅                                                         | —                                                                               | via a custom storage                               |
+| localStorage / sessionStorage    | ✅ / ✅                                                                                                                                   | —                                                          | ✅ / separate package                                                           | ✅ / ✅                                            |
+| Custom storages                  | ✅ `{ get, save }`                                                                                                                        | custom router adapters                                     | —                                                                               | ✅, also async                                     |
+| Same schema for every storage    | ✅                                                                                                                                        | —                                                          | —                                                                               | —                                                  |
+| Typed parsers                    | ✅ string, number, boolean, arrays, enum, date, JSON                                                                                      | ✅ more built in (integer, float, hex, literals, ...)      | JSON serializer (configurable)                                                  | JSON (configurable)                                |
+| Router integration               | `window.history`; [React Router companion](https://github.com/stushurik/react-router-persistent-state); [adapter guide](docs/adapters.md) | adapters for Next.js, React Router, Remix, TanStack Router | —                                                                               | —                                                  |
+| Server-side helpers              | defaults on the server                                                                                                                    | ✅ search params cache and loaders for Server Components   | `defaultServerValue`                                                            | `skipHydration`                                    |
+| Cross-tab sync                   | —                                                                                                                                         | —                                                          | ✅                                                                              | —                                                  |
+| Versioning / migration           | ✅ localStorage, sessionStorage                                                                                                           | —                                                          | —                                                                               | ✅                                                 |
+| Batching / throttled URL updates | —                                                                                                                                         | ✅                                                         | —                                                                               | —                                                  |
+
+When to choose which:
+
+- **URL state in a Next.js app**, with Server Components reading the same params: **nuqs**. Its adapters and server cache are more complete than this library's [adapter recipe](docs/adapters.md).
+- **A single value in localStorage**, synced across tabs: **use-local-storage-state**.
+- **App-wide state** that's shared by many components and also persisted: **zustand** with `persist`.
+- **A component's state as a typed object**, with the **same schema for the URL, localStorage or sessionStorage**, no provider, and no other dependencies: **this library**.
 
 ---
 
