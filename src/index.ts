@@ -5,8 +5,12 @@ export {
   $Number,
   $NumberArray,
   $Enum,
+  $Date,
+  $Json,
   createDataTypeCtr,
   type NumberArrayOptions,
+  type DateOptions,
+  type JsonOptions,
 } from './dataTypes';
 export { usePersistentState } from './usePersistentState';
 export {
