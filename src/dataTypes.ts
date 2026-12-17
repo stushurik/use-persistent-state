@@ -215,3 +215,46 @@ export const $Boolean = createDataTypeCtr<boolean>((options) => {
       serializedValue ? serializedValue === 'true' : null,
   };
 });
+
+// Blocks inference from a position, so that `V` comes from `values` only and
+// a `defaultValue` outside the list is an error instead of widening `V`.
+// (TypeScript 5.4's `NoInfer` does the same; this works in older versions.)
+type NoInferFrom<T> = [T][T extends unknown ? 0 : never];
+
+/**
+ * A field limited to a fixed set of strings, e.g. `sort=asc|desc`. The value
+ * type is the union of the values. A stored value that isn't in the list
+ * falls back to the default value (or `null`), like an invalid number does.
+ *
+ * ```ts
+ * $Enum(['asc', 'desc'], { defaultValue: 'asc' }); // 'asc' | 'desc'
+ * $Enum(['grid', 'list']);                         // 'grid' | 'list' | null
+ * ```
+ */
+// `V extends string` keeps the literal types of an array literal, so no
+// `as const` is needed. The overloads mirror `createDataTypeCtr`.
+export function $Enum<V extends string>(
+  values: readonly V[],
+  options?: { defaultValue?: undefined },
+): DataType<V, null>;
+export function $Enum<V extends string>(
+  values: readonly V[],
+  options: { defaultValue: NoInferFrom<V> },
+): DataType<V, V>;
+export function $Enum<V extends string>(
+  values: readonly V[],
+  options?: { defaultValue?: V },
+): DataType<V, V | null> {
+  const allowed = new Set<string>(values);
+  const fallback = options?.defaultValue ?? null;
+
+  return {
+    serialize: String,
+    deserialize: (serializedValue) =>
+      serializedValue !== null &&
+      serializedValue !== undefined &&
+      allowed.has(serializedValue)
+        ? (serializedValue as V)
+        : fallback,
+  };
+}
