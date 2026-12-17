@@ -35,6 +35,34 @@ describe('$Date', () => {
     expect(dataType.deserialize(serialized)).toBe(epoch);
   });
 
+  it('should store a timestamp with format: timestamp', () => {
+    const date = new Date('2026-12-06T10:30:00.000Z');
+    const dataType = $Date({ format: 'timestamp' });
+
+    expect(dataType.serialize(date)).toBe('1796553000000');
+    expect(dataType.deserialize('1796553000000')).toEqual(date);
+  });
+
+  it.each([
+    ['an ISO string', '2026-12-06T10:30:00.000Z', 1796553000000],
+    ['a timestamp', '1796553000000', 1796553000000],
+    ['a negative timestamp', '-86400000', -86400000],
+    ['a timestamp of 0', '0', 0],
+  ])('should read %s in either format', (_, input, time) => {
+    expect($Date().deserialize(input)?.getTime()).toBe(time);
+    expect($Date({ format: 'timestamp' }).deserialize(input)?.getTime()).toBe(
+      time,
+    );
+  });
+
+  it('should fall back for a timestamp out of the Date range', () => {
+    expect($Date().deserialize('9'.repeat(20))).toBeNull();
+  });
+
+  it("should store an invalid Date as '' with format: timestamp", () => {
+    expect($Date({ format: 'timestamp' }).serialize(new Date('x'))).toBe('');
+  });
+
   it('should type the field as Date or Date | null', () => {
     const schema = { from: $Date(), to: $Date({ defaultValue: epoch }) };
     type Data = InferFromSchema<typeof schema>;

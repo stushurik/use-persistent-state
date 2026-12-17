@@ -98,7 +98,7 @@ export type DataType<T, D = null> = {
 | `$StringArray` | `string[]`                | items joined with a delimiter | `delimiter` (default `*___delimiter___*`) |
 | `$NumberArray` | `number[]`                | items joined with `,`         | `invalidItems`, `parseItem`               |
 | `$Enum`        | one of the listed strings | the string itself             | the list of values (first argument)       |
-| `$Date`        | `Date`                    | ISO string (`toISOString()`)  | —                                         |
+| `$Date`        | `Date`                    | ISO string (`toISOString()`)  | `format: 'timestamp'` (ms since epoch)    |
 | `$Json`        | any JSON value (`T`)      | `JSON.stringify(value)`       | `parse` (validate the parsed value)       |
 
 Every data type can be created with or without a default value, and the type of the field follows:
@@ -137,10 +137,11 @@ const view = $Enum(['grid', 'list']); // 'grid' | 'list' | null
 sort.deserialize('up'); // 'asc'
 ```
 
-`$Date` and `$Json` fall back to the default (or `null`) for values they can't read. `$Json` is meant for small values, since URLs and localStorage have size limits. Its `T` comes from a type argument, `defaultValue` or `parse`. `parse` lets you validate the parsed data with any schema library: throw to reject it.
+`$Date` and `$Json` fall back to the default (or `null`) for values they can't read. `$Date` reads both formats, whichever it writes: an all-digits value is a timestamp, anything else is parsed by `new Date()`. `$Json` is meant for small values, since URLs and localStorage have size limits. Its `T` comes from a type argument, `defaultValue` or `parse`. `parse` lets you validate the parsed data with any schema library: throw to reject it.
 
 ```ts
-const from = $Date(); // Date | null
+const from = $Date(); // Date | null, stored as '2026-12-06T10:30:00.000Z'
+const to = $Date({ format: 'timestamp' }); // stored as '1796553000000': shorter in URLs
 const filter = $Json<Filter>({ defaultValue: { status: 'open' } }); // Filter
 const checked = $Json({ parse: (value) => FilterSchema.parse(value) }); // T from parse, or null
 ```

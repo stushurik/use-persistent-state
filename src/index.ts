@@ -9,6 +9,7 @@ export {
   $Json,
   createDataTypeCtr,
   type NumberArrayOptions,
+  type DateOptions,
   type JsonOptions,
 } from './dataTypes';
 export { usePersistentState } from './usePersistentState';

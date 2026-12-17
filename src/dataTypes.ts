@@ -259,21 +259,47 @@ export function $Enum<V extends string>(
   };
 }
 
+export type DateOptions = {
+  /**
+   * How a date is written: `'iso'` (default) as `toISOString()`, readable in
+   * storage; `'timestamp'` as milliseconds since the epoch, short in URLs
+   * (`?from=1796553000000` instead of `?from=2026-12-06T10%3A30%3A00.000Z`).
+   * Both formats are read either way.
+   */
+  format?: 'iso' | 'timestamp';
+};
+
+/** A timestamp: an optional minus sign and digits only. */
+const TIMESTAMP_PATTERN = /^-?\d+$/;
+
 /**
- * A `Date`, stored as an ISO string (`toISOString()`). An unparsable stored
- * value falls back to the default value (or `null`). An invalid `Date`
- * (`new Date('x')`) is stored as `''`, which reads back as the fallback.
+ * A `Date`, stored as an ISO string or, with `format: 'timestamp'`, as
+ * milliseconds since the epoch. Both formats are read: an all-digits value is
+ * a timestamp (so a year alone, `'2026'`, is not read as a year), anything
+ * else is parsed by `new Date()`. An unparsable value falls back to the
+ * default value (or `null`). An invalid `Date` (`new Date('x')`) is stored as
+ * `''`, which reads back as the fallback.
  */
-export const $Date = createDataTypeCtr<Date>((options) => {
+export const $Date = createDataTypeCtr<Date, DateOptions>((options) => {
   const fallback = options?.defaultValue ?? null;
+  const format = options?.format ?? 'iso';
 
   return {
-    serialize: (value) =>
-      Number.isNaN(value.getTime()) ? '' : value.toISOString(),
+    serialize: (value) => {
+      if (Number.isNaN(value.getTime())) return '';
+
+      return format === 'timestamp'
+        ? String(value.getTime())
+        : value.toISOString();
+    },
     deserialize: (serializedValue) => {
       if (!serializedValue) return fallback;
 
-      const date = new Date(serializedValue);
+      const date = new Date(
+        TIMESTAMP_PATTERN.test(serializedValue)
+          ? Number(serializedValue)
+          : serializedValue,
+      );
 
       return Number.isNaN(date.getTime()) ? fallback : date;
     },
