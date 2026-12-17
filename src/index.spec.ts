@@ -9,6 +9,7 @@ describe('public API', () => {
         '$Boolean',
         '$Date',
         '$Json',
+        '$Enum',
         '$Number',
         '$NumberArray',
         '$String',

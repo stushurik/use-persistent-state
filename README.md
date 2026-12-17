@@ -90,15 +90,16 @@ export type DataType<T, D = null> = {
 
 ### Built-in data types
 
-| Data type      | Value                | Stored as                     | Extra options                             |
-| -------------- | -------------------- | ----------------------------- | ----------------------------------------- |
-| `$String`      | `string`             | the string itself             | —                                         |
-| `$Number`      | `number`             | `String(value)`               | —                                         |
-| `$Boolean`     | `boolean`            | `"true"` / `"false"`          | —                                         |
-| `$StringArray` | `string[]`           | items joined with a delimiter | `delimiter` (default `*___delimiter___*`) |
-| `$NumberArray` | `number[]`           | items joined with `,`         | `invalidItems`, `parseItem`               |
-| `$Date`        | `Date`               | ISO string (`toISOString()`)  | —                                         |
-| `$Json`        | any JSON value (`T`) | `JSON.stringify(value)`       | `parse` (validate the parsed value)       |
+| Data type      | Value                     | Stored as                     | Extra options                             |
+| -------------- | ------------------------- | ----------------------------- | ----------------------------------------- |
+| `$String`      | `string`                  | the string itself             | —                                         |
+| `$Number`      | `number`                  | `String(value)`               | —                                         |
+| `$Boolean`     | `boolean`                 | `"true"` / `"false"`          | —                                         |
+| `$StringArray` | `string[]`                | items joined with a delimiter | `delimiter` (default `*___delimiter___*`) |
+| `$NumberArray` | `number[]`                | items joined with `,`         | `invalidItems`, `parseItem`               |
+| `$Enum`        | one of the listed strings | the string itself             | the list of values (first argument)       |
+| `$Date`        | `Date`                    | ISO string (`toISOString()`)  | —                                         |
+| `$Json`        | any JSON value (`T`)      | `JSON.stringify(value)`       | `parse` (validate the parsed value)       |
 
 Every data type can be created with or without a default value, and the type of the field follows:
 
@@ -125,6 +126,15 @@ $NumberArray({
   // parses one item; return NaN for invalid input (default: parseFloat)
   parseItem: (item) => parseInt(item, 16),
 });
+```
+
+`$Enum` limits a field to a fixed set of strings. The value type is the union of the values, and a stored value outside the list falls back to the default (or `null`):
+
+```ts
+const sort = $Enum(['asc', 'desc'], { defaultValue: 'asc' }); // 'asc' | 'desc'
+const view = $Enum(['grid', 'list']); // 'grid' | 'list' | null
+
+sort.deserialize('up'); // 'asc'
 ```
 
 `$Date` and `$Json` fall back to the default (or `null`) for values they can't read. `$Json` is meant for small values, since URLs and localStorage have size limits. Its `T` comes from a type argument, `defaultValue` or `parse`. `parse` lets you validate the parsed data with any schema library: throw to reject it.
