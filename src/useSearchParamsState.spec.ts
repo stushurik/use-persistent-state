@@ -68,7 +68,8 @@ describe('useSearchParamsState', () => {
     const params = new URLSearchParams(window.location.search);
     expect(params.get('page')).toBe('2');
     expect(params.get('query')).toBe('hats');
-    expect(params.get('archived')).toBe('false');
+    // the default, left out (omitDefaults)
+    expect(params.has('archived')).toBe(false);
     expect(params.get('tags')).toBe('x,y');
   });
 
@@ -100,8 +101,10 @@ describe('useSearchParamsState', () => {
       archived: false,
       tags: [],
     });
-    // the default '' is a value, so it's written (?query=)
-    expect(new URLSearchParams(window.location.search).get('query')).toBe('');
+    // the reset field equals its default, so it's removed (omitDefaults)
+    expect(new URLSearchParams(window.location.search).has('query')).toBe(
+      false,
+    );
   });
 
   it('should keep URL params that are not in the schema', () => {
