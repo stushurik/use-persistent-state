@@ -113,7 +113,7 @@ describe('setURLSearchParams', () => {
     const pushState = jest.spyOn(window.history, 'pushState');
     const replaceState = jest.spyOn(window.history, 'replaceState');
 
-    setURLSearchParams({ b: 2 }, { replace: true });
+    setURLSearchParams({ b: 2 }, { history: 'replace' });
 
     expect(replaceState).toHaveBeenCalledTimes(1);
     expect(pushState).not.toHaveBeenCalled();

@@ -51,8 +51,8 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback } from 'react';
 
 type Options = WriteOptions & {
-  /** Replace the history entry instead of pushing a new one. */
-  replace?: boolean;
+  /** `'replace'` replaces the history entry instead of pushing a new one. */
+  history?: 'push' | 'replace';
   /** Scroll to the top after the update (Next.js default: true). */
   scroll?: boolean;
 };
@@ -61,7 +61,7 @@ type Options = WriteOptions & {
 // built-in hooks: `{ page: $Number({ defaultValue: 1 }) }` gives `{ page: number }`
 export function useNextSearchParamsState<T extends object>(
   schema: SchemaFromData<T>,
-  { replace = false, scroll = false, ...writeOptions }: Options = {},
+  { history = 'push', scroll = false, ...writeOptions }: Options = {},
 ) {
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -81,10 +81,10 @@ export function useNextSearchParamsState<T extends object>(
       const query = next.toString();
       const url = query ? `${pathname}?${query}` : pathname;
 
-      if (replace) router.replace(url, { scroll });
+      if (history === 'replace') router.replace(url, { scroll });
       else router.push(url, { scroll });
     },
-    [router, pathname, replace, scroll],
+    [router, pathname, history, scroll],
   );
 
   return usePersistentState(
@@ -100,7 +100,7 @@ Usage is the same as `useSearchParamsState`:
 ```tsx
 const [state, setState] = useNextSearchParamsState(
   { page: $Number({ defaultValue: 1 }), query: $String() },
-  { replace: true },
+  { history: 'replace' },
 );
 ```
 

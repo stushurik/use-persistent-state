@@ -55,7 +55,7 @@ export function useSearchParamsState<
   const save = useCallback(
     (data: Record<keyof T, string | undefined>) => {
       setSearchParams(mergeWithCurrentParams(data), {
-        replace: options?.replace,
+        history: options?.history,
       });
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -110,6 +110,6 @@ export function persistValues<
 ): void {
   // like the hook: only the schema's fields change, other params are kept
   setURLSearchParams(mergeWithCurrentParams(serialize(schema, data, options)), {
-    replace: options?.replace,
+    history: options?.history,
   });
 }

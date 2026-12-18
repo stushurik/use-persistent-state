@@ -11,7 +11,12 @@ type QueryInit =
   | URLSearchParams;
 
 export interface SetQueryOptions {
-  replace?: boolean;
+  /**
+   * `'push'` (default) adds a browser history entry for the update, so the
+   * back button returns to the previous state; `'replace'` replaces the
+   * current entry.
+   */
+  history?: 'push' | 'replace';
 }
 
 export function useSearchParams(): [
@@ -75,7 +80,7 @@ export const setURLSearchParams = (
   const newUrl = `${pathname}${search}${hash}`;
 
   // keep history.state: routers (React Router, Next.js, ...) store their data there
-  if (options?.replace) {
+  if (options?.history === 'replace') {
     window.history.replaceState(window.history.state, '', newUrl);
   } else {
     window.history.pushState(window.history.state, '', newUrl);

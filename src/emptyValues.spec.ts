@@ -214,7 +214,7 @@ describe('empty values', () => {
     it('should still support the replace option', () => {
       const replaceState = jest.spyOn(window.history, 'replaceState');
       const { result } = renderHook(() =>
-        useSearchParamsState(schema, { replace: true }),
+        useSearchParamsState(schema, { history: 'replace' }),
       );
 
       act(() => {
