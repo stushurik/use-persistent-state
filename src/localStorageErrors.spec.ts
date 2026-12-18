@@ -6,6 +6,7 @@ import {
   persistValues as persistToLocalStorage,
   useLocalStorageState,
 } from './useLocalStorageState';
+import { resetUnsavedWebStorageValues } from './webStorage';
 
 const schema = {
   count: $Number({ defaultValue: 1 }),
@@ -21,6 +22,8 @@ const throwSecurityError = () => {
 describe('localStorage failures', () => {
   beforeEach(() => {
     localStorage.clear();
+    // values kept in memory after a failed write live for the page's lifetime
+    resetUnsavedWebStorageValues();
   });
 
   afterEach(() => {
@@ -108,5 +111,41 @@ describe('localStorage failures', () => {
     });
 
     expect(result.current[0]).toEqual({ count: 5, name: 'guest' });
+  });
+
+  it('should share the in-memory value between hooks and helpers', () => {
+    jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('Quota exceeded', 'QuotaExceededError');
+    });
+
+    const first = renderHook(() => useLocalStorageState(schema, { key }));
+    const second = renderHook(() => useLocalStorageState(schema, { key }));
+
+    act(() => {
+      first.result.current[1]({ count: 7 });
+    });
+
+    expect(second.result.current[0]).toEqual({ count: 7, name: 'guest' });
+    expect(getPersistedLocalStorageValues(schema, { key })).toEqual({
+      count: 7,
+      name: 'guest',
+    });
+  });
+
+  it('should write to the storage again once it works', () => {
+    const setItem = jest
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementationOnce(() => {
+        throw new DOMException('Quota exceeded', 'QuotaExceededError');
+      });
+
+    persistToLocalStorage(schema, { count: 2 }, { key });
+    persistToLocalStorage(schema, { name: 'ann' }, { key });
+
+    expect(setItem).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(localStorage.getItem(key)!)).toEqual({
+      count: '2',
+      name: 'ann',
+    });
   });
 });

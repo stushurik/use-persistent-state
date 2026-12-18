@@ -11,6 +11,7 @@ import {
   persistValues as persistToLocalStorage,
   useLocalStorageState,
 } from './useLocalStorageState';
+import { getCurrentSearchParams } from './useSearchParams';
 import {
   getPersistedValues as getPersistedSearchParams,
   persistValues as persistSearchParams,
@@ -72,6 +73,10 @@ describe('server-side rendering', () => {
       query: null,
     });
     expect(getPersistedSearchParams(schema)).toEqual({ page: 1, query: null });
+  });
+
+  it('should read empty URL params', () => {
+    expect(getCurrentSearchParams().toString()).toBe('');
   });
 
   it('should make the non-hook writers no-ops', () => {

@@ -13,9 +13,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **BREAKING:** `setState` **merges** the update into the state: fields missing from the update (or `undefined`) keep their values instead of being reset to their defaults. Pass `{ replace: true }` as the second argument for the old behaviour: `setState(update, { replace: true })`. Code that relied on leaving fields out to reset them must add `{ replace: true }`; TypeScript can't detect this ([#48](https://github.com/stushurik/use-persistent-state/issues/48)).
 - The non-hook writers (`persistSearchParams`, `persistToLocalStorage`, `persistToSessionStorage`) merge in the same way and take `replace: true`. Their `data` argument is now `Partial`, so existing calls with every field keep working unchanged. In localStorage and sessionStorage, fields that aren't in the schema are dropped from the stored object ([#48](https://github.com/stushurik/use-persistent-state/issues/48)).
 
+- **BREAKING:** the hooks are built on `useSyncExternalStore`. **Hydration** renders the defaults (what the server rendered) and then the stored values, instead of the stored values with a hydration mismatch. Hooks using the **same storage share it**: a write from one component, or from the non-hook writers, updates the others (before, each hook kept its own copy). External changes show in one render instead of two ([#47](https://github.com/stushurik/use-persistent-state/issues/47)).
+
 ### Added
 
 - `SetStateOptions` type (`{ replace?: boolean }`).
+- Cross-tab sync for `useLocalStorageState`, through the `storage` event ([#47](https://github.com/stushurik/use-persistent-state/issues/47)).
+- `Storage.subscribe` (optional): custom storages can report outside changes, so every hook using them re-renders. Storages without it work as before ([#47](https://github.com/stushurik/use-persistent-state/issues/47)).
+- `Storage.getServerValue` (optional): the value of a field during server rendering and hydration; defaults to `get` ([#47](https://github.com/stushurik/use-persistent-state/issues/47)).
 
 ### Removed
 

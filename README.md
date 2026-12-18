@@ -397,7 +397,7 @@ Like `useSearchParamsState`, `persistSearchParams` changes only the schema's fie
 
 ## Custom Storages
 
-`usePersistentState` takes a storage object with two methods:
+`usePersistentState` takes a storage object with two required and two optional methods:
 
 ```ts
 interface Storage {
@@ -405,6 +405,10 @@ interface Storage {
   get(field: string): string | null;
   // all fields serialized; a field is undefined when it has no value
   save(data: Record<string, string | undefined>): void;
+  // optional: call `listener` on every change; return an unsubscribe function
+  subscribe?(listener: () => void): () => void;
+  // optional: the value during server rendering and hydration (default: get)
+  getServerValue?(field: string): string | null;
 }
 ```
 
@@ -412,9 +416,11 @@ interface Storage {
 
 `get` is called for every field on **every render**, so the hook notices when the storage changes from outside. Keep it cheap: read from memory or from a parsed snapshot, not from a slow source.
 
+With **`subscribe`**, the hook follows the storage like any external store (it's built on `useSyncExternalStore`): every component using the storage re-renders when it changes, whoever changed it. Without it, the hook re-reads the storage only when the component re-renders for another reason. **`getServerValue`** is for storages the server can't read, such as the browser's storage: return `null`, and the client hydrates with the same defaults the server rendered, then shows the stored values.
+
 The `Storage` and `ReadonlyStorage` types are exported for typing your own storages. To connect a router (Next.js, TanStack Router, ...), see **[Writing an adapter](docs/adapters.md)**: the full contract and a Next.js App Router recipe.
 
-Example: an **in-memory** storage. The state survives unmounting and remounting a component (e.g. switching tabs in the UI), but not a page reload:
+Example: an **in-memory** storage. The state survives unmounting and remounting a component (e.g. switching tabs in the UI), but not a page reload. Without `subscribe`, two components using it don't see each other's writes (see [a store with `subscribe`](docs/adapters.md#a-store-with-subscribe)):
 
 ```ts
 import { usePersistentState } from '@sasha.p/use-persistent-state';
@@ -478,7 +484,9 @@ Version 2 removes the `emptyValues` option: its `'preserve'` mode is now the onl
 
 ## Server-side rendering
 
-The hooks don't access `window` or `localStorage` on the server: they render with defaults, getters return defaults, and writers do nothing. On the client, the first render reads the real storage, so if it differs from the defaults React reports a hydration mismatch for the affected output.
+The hooks don't access `window` or `localStorage` on the server: they render with defaults, getters return defaults, and writers do nothing. On the client, **hydration renders the same defaults**, so there's no hydration mismatch, and React then re-renders with the stored values (from the URL, localStorage or sessionStorage).
+
+A custom storage that the server can read (e.g. a router adapter with the request's URL) renders its real values on the server; see `getServerValue` in [Custom Storages](#custom-storages).
 
 ---
 
@@ -571,8 +579,8 @@ Libraries that solve parts of the same problem, as documented in December 2026. 
 | Same schema for every storage    | ✅                                                                                                                                        | —                                                          | —                                                                               | —                                                  |
 | Typed parsers                    | ✅ string, number, boolean, arrays, enum, date, JSON                                                                                      | ✅ more built in (integer, float, hex, literals, ...)      | JSON serializer (configurable)                                                  | JSON (configurable)                                |
 | Router integration               | `window.history`; [React Router companion](https://github.com/stushurik/react-router-persistent-state); [adapter guide](docs/adapters.md) | adapters for Next.js, React Router, Remix, TanStack Router | —                                                                               | —                                                  |
-| Server-side helpers              | defaults on the server                                                                                                                    | ✅ search params cache and loaders for Server Components   | `defaultServerValue`                                                            | `skipHydration`                                    |
-| Cross-tab sync                   | —                                                                                                                                         | —                                                          | ✅                                                                              | —                                                  |
+| Server-side helpers              | defaults on the server, hydration without a mismatch                                                                                      | ✅ search params cache and loaders for Server Components   | `defaultServerValue`                                                            | `skipHydration`                                    |
+| Cross-tab sync                   | ✅                                                                                                                                        | —                                                          | ✅                                                                              | —                                                  |
 | Versioning / migration           | ✅ localStorage, sessionStorage                                                                                                           | —                                                          | —                                                                               | ✅                                                 |
 | Batching / throttled URL updates | —                                                                                                                                         | ✅                                                         | —                                                                               | —                                                  |
 
@@ -592,12 +600,9 @@ When to choose which:
 
 ---
 
-## Limitations
+## Sharing state between components and tabs
 
-Known limitations of the current version, each tracked in an issue:
-
-- There's no cross-tab synchronization for localStorage.
-- SSR renders defaults, which can cause a hydration mismatch (see [Server-side rendering](#server-side-rendering)).
+The built-in hooks share their storage: two components with `useLocalStorageState(schema, { key: 'settings' })`, or two `useSearchParamsState` hooks, always show the same values, and the non-hook writers (`persistToLocalStorage`, `persistSearchParams`, ...) update mounted hooks too. localStorage changes made in **other tabs** are picked up as well (through the `storage` event). sessionStorage is per tab by design.
 
 ---
 
