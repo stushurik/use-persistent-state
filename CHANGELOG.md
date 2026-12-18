@@ -9,6 +9,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - **BREAKING:** `omitDefaults` is on by default: fields equal to their default aren't written (no `?page=1` in the URL, no default fields in the stored object). Reading a missing field gives the default, so the state is the same, but code outside the library that reads the URL or the storage sees fewer fields. Pass `omitDefaults: false` to keep writing them ([#49](https://github.com/stushurik/use-persistent-state/issues/49)).
 
+### Removed
+
+- **BREAKING:** `useLocalStorageState.RESET_VALUE`, an undocumented property of the hook that set the object used when nothing is stored. Nothing stored always reads as the defaults now. To reset the state to the defaults, call `setState` with the defaults ([#62](https://github.com/stushurik/use-persistent-state/issues/62)).
+
 ## [2.0.0] - 2026-12-17
 
 ### Added

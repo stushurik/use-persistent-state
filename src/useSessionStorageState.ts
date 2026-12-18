@@ -26,7 +26,7 @@ export function useSessionStorageState<
   schema: S & { [K in keyof T]: DataType<T[K], unknown> },
   options: SessionStorageOptions,
 ): ReturnType<typeof usePersistentState> {
-  return useWebStorageState('sessionStorage', schema, options, () => ({}));
+  return useWebStorageState('sessionStorage', schema, options);
 }
 
 export function getPersistedValues<T extends object>(

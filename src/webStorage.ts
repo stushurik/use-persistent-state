@@ -143,7 +143,6 @@ function readField(
 
 /**
  * The hook behind `useLocalStorageState` / `useSessionStorageState`.
- * `getEmptyValue` gives the object used when nothing is stored.
  */
 export function useWebStorageState<
   S extends Record<string, DataType<any, unknown>>,
@@ -152,13 +151,13 @@ export function useWebStorageState<
   area: WebStorageArea,
   schema: S & { [K in keyof T]: DataType<T[K], unknown> },
   options: WebStorageOptions,
-  getEmptyValue: () => object,
 ): ReturnType<typeof usePersistentState> {
   const { key, version, omitDefaults } = options;
   // a migration runs at most once per key: the first read writes the
   // migrated data back with the current version
-  const readParsed = (): Record<keyof T, string | undefined> =>
-    readFields(area, options) ?? JSON.parse(JSON.stringify(getEmptyValue()));
+  // nothing stored reads as an empty object, i.e. the defaults
+  const readParsed = () =>
+    (readFields(area, options) ?? {}) as Record<keyof T, string | undefined>;
 
   const [stored, setStored] = useState(() => ({ key, parsed: readParsed() }));
 
