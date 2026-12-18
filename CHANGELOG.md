@@ -3,6 +3,34 @@
 All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] - 2026-12-17
+
+### Added
+
+- `omitDefaults` option for all hooks, helpers and `serialize`: fields equal to their default aren't written (no `?page=1` in the URL). Off by default ([#50](https://github.com/stushurik/use-persistent-state/issues/50)).
+- The hooks follow external storage changes: browser back/forward, a changed `key` in `useLocalStorageState`, and custom storages returning new values ([#6](https://github.com/stushurik/use-persistent-state/issues/6), [#7](https://github.com/stushurik/use-persistent-state/issues/7)).
+- `$Enum(values, options?)` data type for a fixed set of strings, e.g. `sort=asc|desc`. The field type is the union of the values, and a value outside the list falls back ([#41](https://github.com/stushurik/use-persistent-state/issues/41)).
+- `$Date` data type, stored as an ISO string or, with `format: 'timestamp'`, as milliseconds; both formats are read ([#42](https://github.com/stushurik/use-persistent-state/issues/42)).
+- `$Json<T>` data type for small JSON values, with an optional `parse` to validate the parsed value (e.g. with a schema library) ([#42](https://github.com/stushurik/use-persistent-state/issues/42)).
+- `useSessionStorageState`, `getPersistedSessionStorageValues` and `persistToSessionStorage`: the localStorage API backed by sessionStorage ([#43](https://github.com/stushurik/use-persistent-state/issues/43)).
+- `version` and `migrate` options for localStorage and sessionStorage: the version is stored as `__v` next to the data, and data of another version is migrated once or ignored. Opt-in: without `version` the stored format is unchanged ([#44](https://github.com/stushurik/use-persistent-state/issues/44)).
+- A guide to writing adapters for routers (with a Next.js App Router recipe): [docs/adapters.md](./docs/adapters.md) ([#45](https://github.com/stushurik/use-persistent-state/issues/45)).
+- New exported types: `WriteOptions`, `Storage`, `ReadonlyStorage`, `DateOptions`, `JsonOptions`.
+
+### Fixed
+
+- `setState` no longer writes to the storage from inside a React state updater. Storages that update another component (such as React Router) no longer trigger "Cannot update a component while rendering a different component", and Strict Mode no longer saves twice ([#40](https://github.com/stushurik/use-persistent-state/pull/40)).
+
+### Removed
+
+- **BREAKING:** the `emptyValues` option and its deprecated `'legacy'` mode. The former `'preserve'` behaviour is now the only one: `''` and `[]` are stored and restored as values, and only a missing value gives the default or `null`. The deprecation warning is gone. Remove `emptyValues` from your calls. Data stored by 1.x in the legacy mode can read back differently; see [Upgrading from 1.x](./README.md#upgrading-from-1x).
+- **BREAKING:** the `EmptyValues` and `EmptyValuesOption` types. `usePersistentState` no longer takes a third argument, and `getValues` / `serialize` no longer take an options argument.
+
+### Changed
+
+- `persistSearchParams` keeps query params that aren't in the schema, like `useSearchParamsState`. It used to replace the whole query string ([#11](https://github.com/stushurik/use-persistent-state/issues/11)).
+- **BREAKING:** `DataTypeContext` is now an empty interface, reserved for future per-call settings. The hooks and helpers no longer pass a context to `DataType.serialize` / `deserialize`. Custom data types that read `context?.emptyValues` should drop that code.
+
 ## [1.1.0] - 2026-12-06
 
 No breaking changes: existing code keeps working as before. The one visible difference is a one-time deprecation warning in development (see **Deprecated**).

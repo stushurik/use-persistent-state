@@ -2,10 +2,10 @@ import { $String } from './dataTypes';
 
 describe('$String', () => {
   describe('null deserialization', () => {
-    it('should deserialize null string as null if default value is not provided', () => {
+    it('should deserialize null string as null string if default value is not provided', () => {
       const stringDataType = $String();
 
-      expect(stringDataType.deserialize('null')).toBe(null);
+      expect(stringDataType.deserialize('null')).toBe('null');
     });
 
     it('should deserialize null string as null string (left as is) if default value is provided', () => {

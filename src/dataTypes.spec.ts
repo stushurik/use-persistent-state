@@ -17,14 +17,14 @@ describe('data types', () => {
       );
     });
 
-    it.each([null, undefined, ''])(
+    it.each([null, undefined])(
       'should deserialize %p as null if default value is not provided',
       (input) => {
         expect($String().deserialize(input)).toBeNull();
       },
     );
 
-    it.each([null, undefined, ''])(
+    it.each([null, undefined])(
       'should deserialize %p as the default value',
       (input) => {
         expect($String({ defaultValue: 'guest' }).deserialize(input)).toBe(
@@ -32,6 +32,11 @@ describe('data types', () => {
         );
       },
     );
+
+    it("should deserialize '' as an empty string, not as missing", () => {
+      expect($String().deserialize('')).toBe('');
+      expect($String({ defaultValue: 'guest' }).deserialize('')).toBe('');
+    });
   });
 
   describe('$Number', () => {

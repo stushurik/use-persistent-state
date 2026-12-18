@@ -9,7 +9,8 @@ import globals from 'globals';
 import { configs as tsConfigs } from 'typescript-eslint';
 
 export default defineConfig(
-  { ignores: ['dist', 'coverage', 'node_modules'] },
+  // examples/demo is a separate project with its own dependencies
+  { ignores: ['dist', 'coverage', 'node_modules', 'examples/demo'] },
   js.configs.recommended,
   tsConfigs.recommended,
   importX.recommended,

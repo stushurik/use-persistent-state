@@ -1,16 +1,13 @@
-import { useCallback, useState } from 'react';
-
-import {
-  EmptyValuesOption,
-  isPreserve,
-  resolveEmptyValues,
-} from './emptyValues';
-import { isBrowser } from './environment';
 import { DataType, SchemaFromData, InferFromSchema } from './types';
 import { usePersistentState } from './usePersistentState';
-import { getValues, serialize } from './utils';
+import {
+  getPersistedWebStorageValues,
+  persistWebStorageValues,
+  useWebStorageState,
+  WebStorageOptions,
+} from './webStorage';
 
-type LocalStorageOptions = { key: string } & EmptyValuesOption;
+type LocalStorageOptions = WebStorageOptions;
 
 /** Persists the state as one JSON object under `key` in localStorage. */
 // `ReturnType<typeof usePersistentState<T>>` uses an instantiation expression
@@ -27,51 +24,15 @@ export function useLocalStorageState<
   T extends InferFromSchema<S> = InferFromSchema<S>,
 >(
   schema: S & { [K in keyof T]: DataType<T[K], unknown> },
-  { key, emptyValues: emptyValuesOption }: LocalStorageOptions,
+  options: LocalStorageOptions,
 ): ReturnType<typeof usePersistentState> {
-  const emptyValues = resolveEmptyValues(emptyValuesOption);
-
-  const [parsed, setParsed] = useState<Record<keyof T, string | undefined>>(
-    () =>
-      readFromLocalStorage(key) ??
-      JSON.parse(JSON.stringify(useLocalStorageState.RESET_VALUE)),
-  );
-
-  const get = useCallback(
-    (key: keyof T) => readField(parsed, key, emptyValues === 'preserve'),
-    [parsed, emptyValues],
-  );
-
-  const save = useCallback(
-    (data: Record<keyof T, string | undefined>) => {
-      setParsed(data);
-      writeToLocalStorage(key, data);
-    },
-    [setParsed, key],
-  );
-
-  return usePersistentState(
+  return useWebStorageState(
+    'localStorage',
     schema,
-    {
-      get,
-      save,
-    },
-    { emptyValues },
+    options,
+    // read at call time, so a reassigned RESET_VALUE is used
+    () => useLocalStorageState.RESET_VALUE,
   );
-}
-
-/** One field of the stored object; `''` counts as missing in the legacy mode. */
-function readField(
-  parsed: Record<PropertyKey, unknown>,
-  key: PropertyKey,
-  preserve: boolean,
-): string | null {
-  const value = parsed[key];
-
-  if (preserve)
-    return value === null || value === undefined ? null : String(value);
-
-  return value ? String(value) : null;
 }
 
 // A property assigned to a function declaration is an "expando" property:
@@ -79,38 +40,6 @@ function readField(
 // namespace merged with the function, so `useLocalStorageState.RESET_VALUE`
 // is part of the public types without a separate declaration.
 useLocalStorageState.RESET_VALUE = {};
-
-/**
- * Returns the object stored under `key`, or `null` if there is nothing usable:
- * the key is missing, the value is not a JSON object, or localStorage is
- * unavailable (disabled storage, sandboxed iframes, ...).
- */
-function readFromLocalStorage(key: string): Record<string, any> | null {
-  if (!isBrowser()) return null;
-
-  try {
-    const raw = localStorage.getItem(key);
-    const parsed: unknown = raw === null ? null : JSON.parse(raw);
-
-    return parsed !== null &&
-      typeof parsed === 'object' &&
-      !Array.isArray(parsed)
-      ? (parsed as Record<string, any>)
-      : null;
-  } catch {
-    return null;
-  }
-}
-
-function writeToLocalStorage(key: string, data: object) {
-  if (!isBrowser()) return;
-
-  try {
-    localStorage.setItem(key, JSON.stringify(data));
-  } catch {
-    // storage is unavailable or full: keep working with the in-memory state
-  }
-}
 
 export function getPersistedValues<T extends object>(
   schema: SchemaFromData<T>,
@@ -121,19 +50,9 @@ export function getPersistedValues<
   T extends InferFromSchema<S> = InferFromSchema<S>,
 >(
   schema: S & { [K in keyof T]: DataType<T[K]> },
-  { key, emptyValues }: LocalStorageOptions,
+  options: LocalStorageOptions,
 ): T {
-  const parsed = readFromLocalStorage(key) ?? {};
-  const mode = resolveEmptyValues(emptyValues);
-
-  return getValues<T>(
-    schema,
-    {
-      get: (schemaKey) =>
-        readField(parsed, schemaKey, isPreserve({ emptyValues: mode })),
-    },
-    { emptyValues: mode },
-  );
+  return getPersistedWebStorageValues<T>('localStorage', schema, options);
 }
 
 // Schema-driven overload first, so that `data` is checked against the schema
@@ -154,7 +73,7 @@ export function persistValues<
 >(
   schema: S & { [K in keyof T]: DataType<T[K]> },
   data: T,
-  { key, emptyValues }: LocalStorageOptions,
+  options: LocalStorageOptions,
 ): void {
-  writeToLocalStorage(key, serialize<T>(schema, data, { emptyValues }));
+  persistWebStorageValues<T>('localStorage', schema, data, options);
 }

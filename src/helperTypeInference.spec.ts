@@ -28,7 +28,7 @@ describe('helper type inference', () => {
     expect(serialize(schema, { page: 2, filter: 'shoes', tags: [] })).toEqual({
       page: '2',
       filter: 'shoes',
-      tags: '',
+      tags: '[]',
     });
 
     const serialized: Record<'page' | 'filter' | 'tags', string | undefined> =
@@ -94,6 +94,6 @@ describe('helper type inference', () => {
         filter: 'f',
         tags: [],
       }),
-    ).toEqual({ page: '1', filter: 'f', tags: '' });
+    ).toEqual({ page: '1', filter: 'f', tags: '[]' });
   });
 });

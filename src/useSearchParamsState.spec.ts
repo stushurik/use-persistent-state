@@ -100,9 +100,8 @@ describe('useSearchParamsState', () => {
       archived: false,
       tags: [],
     });
-    expect(new URLSearchParams(window.location.search).has('query')).toBe(
-      false,
-    );
+    // the default '' is a value, so it's written (?query=)
+    expect(new URLSearchParams(window.location.search).get('query')).toBe('');
   });
 
   it('should keep URL params that are not in the schema', () => {
@@ -178,6 +177,55 @@ describe('persistSearchParams', () => {
       archived: true,
       tags: ['a'],
     });
+  });
+
+  it('should keep params outside the schema, like the hook (#11)', () => {
+    window.history.replaceState(
+      null,
+      '',
+      '/list?utm_source=mail&tab=reviews&page=1&filter=old',
+    );
+
+    persistSearchParams(
+      { page: $Number({ defaultValue: 1 }), filter: $String() },
+      { page: 2, filter: null },
+    );
+
+    // page is updated, filter (null) is removed, the rest is kept
+    expect(
+      Object.fromEntries(new URLSearchParams(window.location.search)),
+    ).toEqual({ utm_source: 'mail', tab: 'reviews', page: '2' });
+  });
+
+  it('should remove a field set to its default with omitDefaults, keeping other params', () => {
+    window.history.replaceState(null, '', '/list?utm_source=mail&page=5');
+
+    persistSearchParams(
+      { page: $Number({ defaultValue: 1 }), filter: $String() },
+      { page: 1, filter: 'shoes' },
+      { omitDefaults: true },
+    );
+
+    expect(
+      Object.fromEntries(new URLSearchParams(window.location.search)),
+    ).toEqual({ utm_source: 'mail', filter: 'shoes' });
+  });
+
+  it('should write the same URL as the hook', () => {
+    const start = '/list?utm_source=mail&page=1';
+    const data = { page: 3, query: 'q', archived: false, tags: ['a'] };
+
+    window.history.replaceState(null, '', start);
+    persistSearchParams(schema, data);
+    const fromHelper = window.location.search;
+
+    window.history.replaceState(null, '', start);
+    const { result } = renderHook(() => useSearchParamsState(schema));
+    act(() => {
+      result.current[1](data);
+    });
+
+    expect(window.location.search).toBe(fromHelper);
   });
 
   it('should support the replace option', () => {

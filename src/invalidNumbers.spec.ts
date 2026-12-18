@@ -88,7 +88,14 @@ describe('non-numeric input', () => {
         });
 
         expect(dataType.deserialize(null)).toEqual([7]);
-        expect(dataType.deserialize('')).toEqual([7]);
+      });
+
+      it("should read '' as an empty array (how 1.x stored [])", () => {
+        expect(
+          $NumberArray({ defaultValue: [7], invalidItems: 'skip' }).deserialize(
+            '',
+          ),
+        ).toEqual([]);
       });
     });
 
