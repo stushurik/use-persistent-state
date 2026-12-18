@@ -56,7 +56,14 @@ describe('utils', () => {
     });
 
     it('should serialize falsy values', () => {
-      expect(serialize(schema, { name: '', age: 0, admin: false })).toEqual({
+      // falsy values that are also the defaults are only written without omitDefaults
+      expect(
+        serialize(
+          schema,
+          { name: '', age: 0, admin: false },
+          { omitDefaults: false },
+        ),
+      ).toEqual({
         name: '',
         age: '0',
         admin: 'false',
@@ -70,7 +77,7 @@ describe('utils', () => {
           age: undefined as unknown as number,
           admin: false,
         }),
-      ).toEqual({ name: 'john', age: undefined, admin: 'false' });
+      ).toEqual({ name: 'john', age: undefined, admin: undefined });
     });
   });
 });

@@ -9,7 +9,8 @@ describe('useSearchParamsState empty values', () => {
 
     const { result } = renderHook(() =>
       useSearchParamsState({
-        query: $String({ defaultValue: '' }),
+        // defaults that differ from the values below, so that they're written
+        query: $String({ defaultValue: 'all' }),
         page: $Number({ defaultValue: 1 }),
         archived: $Boolean({ defaultValue: true }),
       }),

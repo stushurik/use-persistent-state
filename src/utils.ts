@@ -69,10 +69,12 @@ export function serialize<
   data: T,
   options?: WriteOptions,
 ): Record<keyof T, string | undefined> {
-  // what a missing field reads as; null for fields without a default
-  const defaults = options?.omitDefaults
-    ? getValues<T>(schema, { get: () => null })
-    : undefined;
+  // what a missing field reads as; null for fields without a default.
+  // `omitDefaults` is on unless it's explicitly `false`.
+  const defaults =
+    options?.omitDefaults !== false
+      ? getValues<T>(schema, { get: () => null })
+      : undefined;
 
   return Object.keys(schema).reduce((acc, key) => {
     const value = data[key];

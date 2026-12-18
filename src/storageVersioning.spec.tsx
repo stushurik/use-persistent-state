@@ -164,7 +164,8 @@ describe('storage versioning', () => {
       { key: 'filters', version: 5 },
     );
 
-    expect(stored()).toEqual({ __v: 5, query: 'a', page: '1' });
+    // page 1 is the default, so it's left out (omitDefaults)
+    expect(stored()).toEqual({ __v: 5, query: 'a' });
     expect(JSON.parse(sessionStorage.getItem('filters')!)).toEqual({
       __v: 5,
       query: 'b',
