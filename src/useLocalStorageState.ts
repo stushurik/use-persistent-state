@@ -26,20 +26,8 @@ export function useLocalStorageState<
   schema: S & { [K in keyof T]: DataType<T[K], unknown> },
   options: LocalStorageOptions,
 ): ReturnType<typeof usePersistentState> {
-  return useWebStorageState(
-    'localStorage',
-    schema,
-    options,
-    // read at call time, so a reassigned RESET_VALUE is used
-    () => useLocalStorageState.RESET_VALUE,
-  );
+  return useWebStorageState('localStorage', schema, options);
 }
-
-// A property assigned to a function declaration is an "expando" property:
-// TypeScript (3.1+) types it automatically and emits it in the .d.ts as a
-// namespace merged with the function, so `useLocalStorageState.RESET_VALUE`
-// is part of the public types without a separate declaration.
-useLocalStorageState.RESET_VALUE = {};
 
 export function getPersistedValues<T extends object>(
   schema: SchemaFromData<T>,
