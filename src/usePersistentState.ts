@@ -1,10 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from 'react';
+import { useCallback, useRef, useSyncExternalStore } from 'react';
 
 import {
   DataType,
@@ -28,9 +22,6 @@ const definedFields = <T extends object>(update: Partial<T>): Partial<T> =>
     Object.entries(update).filter(([, value]) => value !== undefined),
   ) as Partial<T>;
 
-const useIsomorphicLayoutEffect =
-  typeof window === 'undefined' ? useEffect : useLayoutEffect;
-
 /**
  * Stable string representation of the serialized values of `keys`.
  * Missing values (`null` / `undefined`) are `null`; `''` is a value.
@@ -39,6 +30,18 @@ const toSnapshot = (
   keys: string[],
   read: (key: string) => string | null | undefined,
 ) => JSON.stringify(keys.map((key) => read(key) ?? null));
+
+/**
+ * What the hook shows and what it has seen of the storage:
+ * - `seen`: the storage snapshot at the last read. The state is re-read only
+ *   when the storage's snapshot changes, so a storage that doesn't reflect
+ *   writes (or reflects them later, like a router) keeps the written state.
+ * - `known`: the snapshot `data` corresponds to. After a write it's the
+ *   written snapshot, so the storage catching up doesn't cause a re-read.
+ */
+type Cache<T> = { schemaId: string; seen: string; known: string; data: T };
+
+const noSubscription = () => () => {};
 
 /**
  * Backend-agnostic `useState`-like hook. The state type is inferred from the
@@ -52,7 +55,7 @@ const toSnapshot = (
 // (see the overload pattern note in utils.ts).
 export function usePersistentState<T extends object>(
   schema: SchemaFromData<T>,
-  { get, save }: Storage<Extract<keyof T, string>>,
+  storage: Storage<Extract<keyof T, string>>,
   options?: WriteOptions,
 ): [T, UpdateCallback<T>];
 export function usePersistentState<
@@ -60,87 +63,111 @@ export function usePersistentState<
   T extends InferFromSchema<S> = InferFromSchema<S>,
 >(
   schema: S & { [K in keyof T]: DataType<T[K], unknown> },
-  { get, save }: Storage<keyof T>,
+  storage: Storage<keyof T>,
   options?: WriteOptions,
 ): [T, UpdateCallback<T>] {
+  const { get, save, subscribe: storageSubscribe } = storage;
+  const getServerValue = storage.getServerValue ?? get;
   const keys = Object.keys(schema);
   const schemaId = keys.join();
 
-  const readFromStorage = () =>
+  const read = (readField: (key: keyof T) => string | null) =>
     // Object.keys() returns string[], so keys are cast back to `keyof T`
     keys.reduce((acc, key) => {
-      const serializedDataChunk = get(key as keyof T);
-
-      acc[key as keyof T] = schema[key].deserialize(serializedDataChunk);
+      acc[key as keyof T] = schema[key].deserialize(readField(key as keyof T));
 
       return acc;
     }, {} as T);
 
-  const [data, __setData] = useState(readFromStorage);
+  const cacheRef = useRef<Cache<T> | null>(null);
+  const serverCacheRef = useRef<{ snapshot: string; data: T } | null>(null);
 
-  // The latest state, including updates React hasn't rendered yet. setData
-  // computes the next state from it in the event handler instead of in a
-  // `setState` updater: updaters run during render and must be pure, while
-  // setData has to write to the storage. With a storage like React Router's
-  // `setSearchParams`, writing from an updater updates another component
-  // during render ("Cannot update a component while rendering a different
-  // component"), and in Strict Mode updaters run twice.
-  const latestDataRef = useRef(data);
+  // Called by React during render and after store notifications. Returns the
+  // same object until the state changes (useSyncExternalStore requires it,
+  // and it keeps renders and effects from re-running: see renderCounts.spec).
+  const getSnapshot = (): T => {
+    const seen = toSnapshot(keys, (key) => get(key as keyof T));
+    const cache = cacheRef.current;
 
-  // setData is memoized by schema keys only, so it must read the latest
+    if (cache && cache.schemaId === schemaId) {
+      if (seen === cache.seen) return cache.data;
+
+      cache.seen = seen;
+      if (seen === cache.known) return cache.data;
+    }
+
+    cacheRef.current = { schemaId, seen, known: seen, data: read(get) };
+
+    return cacheRef.current.data;
+  };
+
+  const getServerSnapshot = (): T => {
+    const snapshot = toSnapshot(keys, (key) => getServerValue(key as keyof T));
+
+    if (serverCacheRef.current?.snapshot !== snapshot) {
+      serverCacheRef.current = { snapshot, data: read(getServerValue) };
+    }
+
+    return serverCacheRef.current.data;
+  };
+
+  // The hook's own writes re-render it even if the storage has no
+  // `subscribe`, or doesn't reflect the write (a write-only storage).
+  const ownListenersRef = useRef(new Set<() => void>());
+  const subscribe = useCallback(
+    (listener: () => void) => {
+      const ownListeners = ownListenersRef.current;
+      ownListeners.add(listener);
+      const unsubscribe = (storageSubscribe ?? noSubscription)(listener);
+
+      return () => {
+        ownListeners.delete(listener);
+        unsubscribe();
+      };
+    },
+    [storageSubscribe],
+  );
+
+  const data = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+
+  // setData is memoized by schema keys only, so it reads the latest schema,
   // `save` (e.g. useLocalStorageState's `save` changes together with `key`)
-  const saveRef = useRef(save);
-  saveRef.current = save;
-
-  // What the storage contains right now vs. what this hook last read or wrote.
-  // A difference means the storage was changed from outside (back/forward
-  // navigation, another storage key, a custom storage updating itself, ...).
-  const storageSnapshot = toSnapshot(keys, (key) => get(key as keyof T));
-  const knownSnapshotRef = useRef(storageSnapshot);
-
-  // Runs only when the snapshot changes; `readFromStorage` reads the current
-  // `get`, which is what produced this snapshot. (exhaustive-deps doesn't
-  // check `useIsomorphicLayoutEffect`, so no disable comment is needed.)
-  useIsomorphicLayoutEffect(() => {
-    if (storageSnapshot === knownSnapshotRef.current) return;
-
-    knownSnapshotRef.current = storageSnapshot;
-    latestDataRef.current = readFromStorage();
-    __setData(latestDataRef.current);
-  }, [storageSnapshot]);
-
-  // setData stays stable while the schema keys are the same,
-  // but must use the latest schema (defaults or data types may change)
+  // and options from refs.
   const schemaRef = useRef(schema);
   schemaRef.current = schema;
+  const saveRef = useRef(save);
+  saveRef.current = save;
   const writeOptionsRef = useRef(options);
   writeOptionsRef.current = options;
 
   const setData = useCallback(
-    (update: Update<T>, options?: SetStateOptions) => {
+    (update: Update<T>, setStateOptions?: SetStateOptions) => {
       const schema = schemaRef.current;
+      const cache = cacheRef.current!;
 
-      // a function update gets the latest state, so several updates in one
-      // event build on each other, as with useState
+      // The next state is computed here, in the event handler, not in a React
+      // state updater: updaters run during render and must be pure, while
+      // setData writes to the storage (with React Router's `setSearchParams`
+      // that would update another component during render). A function update
+      // gets the latest state, including earlier updates in the same event.
       const partialParamsAfterUpdate =
-        typeof update === 'function' ? update(latestDataRef.current) : update;
+        typeof update === 'function' ? update(cache.data) : update;
 
       // merge into the latest state, or, with `replace`, into the defaults
       // (a storage that returns nothing yields the defaults)
-      const base = options?.replace
+      const base = setStateOptions?.replace
         ? getValues<T>(schema, { get: () => null })
-        : latestDataRef.current;
+        : cache.data;
       const data = { ...base, ...definedFields(partialParamsAfterUpdate) };
-
       const serialized = serialize(schema, data, writeOptionsRef.current);
 
-      latestDataRef.current = data;
-      knownSnapshotRef.current = toSnapshot(
+      cache.data = data;
+      cache.known = toSnapshot(
         Object.keys(schema),
         (key) => serialized[key as keyof T],
       );
-      __setData(data);
       saveRef.current(serialized);
+      ownListenersRef.current.forEach((listener) => listener());
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [schemaId],

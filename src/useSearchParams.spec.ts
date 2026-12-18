@@ -1,61 +1,62 @@
-import { act, renderHook } from '@testing-library/react';
+import {
+  getCurrentSearchParams,
+  setURLSearchParams,
+  subscribeToUrl,
+} from './useSearchParams';
 
-import { setURLSearchParams, useSearchParams } from './useSearchParams';
-
-describe('useSearchParams', () => {
+describe('URL store', () => {
   beforeEach(() => {
     window.history.replaceState(null, '', '/path?a=1');
   });
 
-  it('should read the current search params', () => {
-    const { result } = renderHook(() => useSearchParams());
+  it('should read the current search params, parsed once per query string', () => {
+    const params = getCurrentSearchParams();
 
-    expect(result.current[0].get('a')).toBe('1');
+    expect(params.get('a')).toBe('1');
+    expect(getCurrentSearchParams()).toBe(params);
+
+    window.history.replaceState(null, '', '/path?a=2');
+
+    expect(getCurrentSearchParams().get('a')).toBe('2');
   });
 
-  it('should update the URL and the returned params', () => {
-    const { result } = renderHook(() => useSearchParams());
+  it('should notify subscribers of writes and popstate', () => {
+    const listener = jest.fn();
+    const unsubscribe = subscribeToUrl(listener);
 
-    act(() => {
-      result.current[1]({ a: 2, b: 'x' });
-    });
+    setURLSearchParams({ a: 2 });
+    window.dispatchEvent(new PopStateEvent('popstate'));
 
-    expect(window.location.search).toBe('?a=2&b=x');
-    expect(result.current[0].get('a')).toBe('2');
-    expect(result.current[0].get('b')).toBe('x');
+    expect(listener).toHaveBeenCalledTimes(2);
+    unsubscribe();
   });
 
-  it('should keep the setter stable between renders', () => {
-    const { result, rerender } = renderHook(() => useSearchParams());
-    const setter = result.current[1];
-
-    rerender();
-
-    expect(result.current[1]).toBe(setter);
-  });
-
-  it('should follow popstate events', () => {
-    const { result } = renderHook(() => useSearchParams());
-
-    act(() => {
-      window.history.replaceState(null, '', '/path?a=5');
-      window.dispatchEvent(new PopStateEvent('popstate'));
-    });
-
-    expect(result.current[0].get('a')).toBe('5');
-  });
-
-  it('should stop listening to popstate after unmount', () => {
+  it('should stop listening to popstate when the last subscriber leaves', () => {
+    const addEventListener = jest.spyOn(window, 'addEventListener');
     const removeEventListener = jest.spyOn(window, 'removeEventListener');
-    const { unmount } = renderHook(() => useSearchParams());
+    const first = subscribeToUrl(() => {});
+    const second = subscribeToUrl(() => {});
 
-    unmount();
+    expect(addEventListener).toHaveBeenCalledTimes(1);
 
+    first();
+    expect(removeEventListener).not.toHaveBeenCalled();
+
+    second();
     expect(removeEventListener).toHaveBeenCalledWith(
       'popstate',
       expect.any(Function),
     );
-    removeEventListener.mockRestore();
+    jest.restoreAllMocks();
+  });
+
+  it('should not notify after unsubscribing', () => {
+    const listener = jest.fn();
+    subscribeToUrl(listener)();
+
+    setURLSearchParams({ a: 3 });
+
+    expect(listener).not.toHaveBeenCalled();
   });
 });
 

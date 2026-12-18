@@ -16,26 +16,67 @@ import type { Storage } from '@sasha.p/use-persistent-state';
 interface Storage<Key = string> {
   get(key: Key): string | null;
   save(data: object): void; // receives Record<field, string | undefined>
+  subscribe?(listener: () => void): () => void; // optional
+  getServerValue?(key: Key): string | null; // optional
 }
 ```
 
 The hook calls `get` and `save` like this:
 
-|              | When                                           | What it gets                                                  | What it must do                                                                              |
-| ------------ | ---------------------------------------------- | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `get(field)` | For every schema field, **on every render**    | A field name                                                  | Return the stored string, or `null` if the field is missing. `''` is a value, not "missing". |
-| `save(data)` | Once per `setState` call, in the event handler | **All** schema fields, serialized; `undefined` means "remove" | Write them, so that the next `get` returns them.                                             |
+|                         | When                                             | What it gets                                                  | What it must do                                                                              |
+| ----------------------- | ------------------------------------------------ | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `get(field)`            | For every schema field, **on every render**      | A field name                                                  | Return the stored string, or `null` if the field is missing. `''` is a value, not "missing". |
+| `save(data)`            | Once per `setState` call, in the event handler   | **All** schema fields, serialized; `undefined` means "remove" | Write them, so that the next `get` returns them.                                             |
+| `subscribe(listener)`   | Once per mounted hook (optional)                 | A function to call on changes                                 | Call it whenever the data may have changed; return a function that stops listening.          |
+| `getServerValue(field)` | During server rendering and hydration (optional) | A field name                                                  | Return what the server can read, or `null`. Defaults to `get`.                               |
 
 Rules that keep an adapter correct:
 
 1. **`get` must be cheap and pure.** It runs on every render. Read from data you already have (the router's current search params, a parsed object), not from a slow source.
 2. **`get` doesn't need to be stable.** A new function on every render (`searchParams.get.bind(searchParams)`) is fine: the hook compares the _values_ it returns, so equal values cause no extra renders.
-3. **Re-render when the storage changes from outside.** The hook re-reads the state when `get` starts returning different values. For URL state, that means the component must re-render on navigation: the router's own hooks (`useSearchParams`, ...) already do that.
+3. **Report outside changes.** Either implement `subscribe` (the hook re-reads the storage when you call the listener, in every component that uses it), or make sure the component re-renders when the storage changes: for URL state, the router's own hooks (`useSearchParams`, ...) already re-render on navigation, so a router adapter doesn't need `subscribe`. The hook re-reads when `get` starts returning different values.
 4. **Keep what you don't own.** `save` gets only the schema's fields. Merge them into the current query string, don't replace it. Other components and `utm_*` params live there too.
 5. **Remove `undefined` fields.** They're `null` values, defaults left out (`omitDefaults`, on by default), or fields being cleared.
 6. **Don't write during render.** `save` is called from the event handler that called `setState`, so it may update router state.
+7. **Server rendering.** If the server can't read the storage (it's in the browser), implement `getServerValue` returning `null`, so hydration matches the server's HTML. If it can (a router with the request's URL), leave it out: `get` is used on the server too.
 
 Pass `WriteOptions` (`omitDefaults`) through as the third argument of `usePersistentState`, so your adapter supports the same options as the built-in hooks.
+
+## A store with `subscribe`
+
+An in-memory storage shared by every component that uses it. `subscribe` lets each hook re-render when another one writes:
+
+```ts
+import {
+  usePersistentState,
+  type Storage,
+} from '@sasha.p/use-persistent-state';
+
+const createMemoryStorage = (): Storage => {
+  let data: Record<string, string | undefined> = {};
+  const listeners = new Set<() => void>();
+
+  return {
+    get: (field) => data[field] ?? null,
+    save: (next) => {
+      data = next as typeof data;
+      listeners.forEach((listener) => listener());
+    },
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+};
+
+// module level: one store for the whole app
+const wizardStorage = createMemoryStorage();
+
+function StepTitle() {
+  const [state] = usePersistentState(schema, wizardStorage); // follows writes from <WizardForm />
+  // ...
+}
+```
 
 ## Next.js App Router
 

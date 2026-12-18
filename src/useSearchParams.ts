@@ -1,5 +1,3 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
-
 import { isBrowser } from './environment';
 
 // Everything setURLSearchParams accepts: a plain object (null/undefined
@@ -19,38 +17,44 @@ export interface SetQueryOptions {
   history?: 'push' | 'replace';
 }
 
-export function useSearchParams(): [
-  URLSearchParams,
-  (nextInit: QueryInit, options?: SetQueryOptions) => void,
-] {
-  const [queryString, setQueryString] = useState(() =>
-    isBrowser() ? window.location.search : '',
-  );
+/*
+ * The URL as an external store, shared by every hook on the page: writes
+ * through `setURLSearchParams` (hooks and `persistSearchParams`) and
+ * back/forward navigation (`popstate`) notify all subscribers.
+ */
+const urlListeners = new Set<() => void>();
 
-  useEffect(() => {
-    const onPopState = () => {
-      setQueryString(window.location.search);
-    };
-    window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
-  }, []);
+const notifyUrlListeners = () => urlListeners.forEach((listener) => listener());
 
-  const searchParams = useMemo(
-    () => new URLSearchParams(queryString),
-    [queryString],
-  );
+/** Subscribes to URL changes; the `popstate` listener exists while anyone listens. */
+export const subscribeToUrl = (listener: () => void) => {
+  if (urlListeners.size === 0) {
+    window.addEventListener('popstate', notifyUrlListeners);
+  }
+  urlListeners.add(listener);
 
-  const setQuery = useCallback(
-    (nextInit: QueryInit, options?: SetQueryOptions) => {
-      const nextParams = setURLSearchParams(nextInit, options);
+  return () => {
+    urlListeners.delete(listener);
+    if (urlListeners.size === 0) {
+      window.removeEventListener('popstate', notifyUrlListeners);
+    }
+  };
+};
 
-      setQueryString(nextParams);
-    },
-    [],
-  );
+let cachedSearch: string | undefined;
+let cachedParams = new URLSearchParams();
 
-  return [searchParams, setQuery];
-}
+/** The current query params, parsed once per query string. */
+export const getCurrentSearchParams = (): URLSearchParams => {
+  const search = isBrowser() ? window.location.search : '';
+
+  if (search !== cachedSearch) {
+    cachedSearch = search;
+    cachedParams = new URLSearchParams(search);
+  }
+
+  return cachedParams;
+};
 
 export const setURLSearchParams = (
   nextInit: QueryInit,
@@ -85,6 +89,8 @@ export const setURLSearchParams = (
   } else {
     window.history.pushState(window.history.state, '', newUrl);
   }
+
+  notifyUrlListeners();
 
   return search;
 };

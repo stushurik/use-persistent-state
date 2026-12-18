@@ -20,6 +20,21 @@ export interface ReadonlyStorage<Key = string> {
  */
 export interface Storage<Key = string> extends ReadonlyStorage<Key> {
   save(data: object): void;
+  /**
+   * Optional. Calls `listener` whenever the stored data may have changed
+   * (by this hook, another component, another tab, navigation, ...) and
+   * returns a function that stops listening. With it, every hook using the
+   * storage re-renders on outside changes. Without it, the hook re-reads the
+   * storage when it re-renders for another reason, as in 2.x.
+   */
+  subscribe?(listener: () => void): () => void;
+  /**
+   * Optional. The value of a field during server-side rendering and
+   * hydration. Defaults to `get`. Storages that the server can't read
+   * (localStorage, ...) return `null`, so the client hydrates with the same
+   * defaults the server rendered, and then shows the stored values.
+   */
+  getServerValue?(key: Key): string | null;
 }
 
 /**

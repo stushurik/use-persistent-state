@@ -85,9 +85,10 @@ describe('render counts', () => {
 
       navigate('/list?page=3&utm_source=mail');
 
-      // one render from the URL subscription itself, no re-read
-      expect(recorder.since(start).renders).toBe(1);
-      expect(recorder.since(start).last).toBe(initial);
+      // the schema's fields are unchanged, so the store snapshot is the same
+      // object and React doesn't render (2.x rendered once)
+      expect(recorder.since(start).renders).toBe(0);
+      expect(recorder.states[recorder.states.length - 1]).toBe(initial);
     });
 
     it('should not render when navigating to the same query', () => {
@@ -99,16 +100,16 @@ describe('render counts', () => {
       expect(recorder.since(start).renders).toBe(0);
     });
 
-    it('should render twice for an external change and show the new value', () => {
+    it('should render once for an external change and show the new value', () => {
       const { recorder } = renderHookComponent();
       const start = recorder.states.length;
 
       navigate('/list?page=2');
 
-      // the first render still has the old state; the layout effect re-reads
-      // it before paint, so only the second one is shown
+      // the store snapshot is read during render (2.x rendered the old state
+      // first and re-read it in a layout effect)
       expect(recorder.since(start)).toEqual({
-        renders: 2,
+        renders: 1,
         last: { page: 2, q: null },
       });
     });
@@ -177,17 +178,17 @@ describe('render counts', () => {
       });
     });
 
-    it('should load the new key in three render calls', () => {
+    it('should load the new key in one render', () => {
       localStorage.setItem('b', JSON.stringify({ page: '9' }));
       const { recorder, setKey } = renderHookComponent();
       const start = recorder.states.length;
 
       act(() => setKey('b'));
 
-      // 1: discarded (setState during render loads the new key)
-      // 2: committed with the old state, 3: re-read by the layout effect
+      // the render with the new key reads the new key's data (2.x needed
+      // three render calls)
       expect(recorder.since(start)).toEqual({
-        renders: 3,
+        renders: 1,
         last: { page: 9, q: null },
       });
     });

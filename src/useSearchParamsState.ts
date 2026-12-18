@@ -10,9 +10,10 @@ import {
 } from './types';
 import { usePersistentState } from './usePersistentState';
 import {
-  useSearchParams,
+  getCurrentSearchParams,
   SetQueryOptions,
   setURLSearchParams,
+  subscribeToUrl,
 } from './useSearchParams';
 import { getValues, serializeUpdate } from './utils';
 
@@ -36,6 +37,10 @@ const mergeWithCurrentParams = (data: Record<string, string | undefined>) => {
   );
 };
 
+const readSearchParam = (key: PropertyKey) =>
+  getCurrentSearchParams().get(String(key));
+const noServerValue = () => null;
+
 /** Persists each schema field as its own URL query param. */
 // Same typing as `useLocalStorageState`: a public overload that infers `T`
 // from the schema and returns `ReturnType<typeof usePersistentState<T>>`,
@@ -52,23 +57,22 @@ export function useSearchParamsState<
   schema: S & { [K in keyof T]: DataType<T[K], unknown> },
   options?: SearchParamsOptions,
 ): ReturnType<typeof usePersistentState> {
-  const [searchParams, setSearchParams] = useSearchParams();
-
+  const history = options?.history;
   const save = useCallback(
     (data: Record<keyof T, string | undefined>) => {
-      setSearchParams(mergeWithCurrentParams(data), {
-        history: options?.history,
-      });
+      setURLSearchParams(mergeWithCurrentParams(data), { history });
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [setSearchParams],
+    [history],
   );
 
   return usePersistentState(
     schema,
     {
-      get: searchParams.get.bind(searchParams),
+      get: readSearchParam,
+      // the server doesn't know the URL here: it renders the defaults
+      getServerValue: noServerValue,
       save,
+      subscribe: subscribeToUrl,
     },
     { omitDefaults: options?.omitDefaults },
   );

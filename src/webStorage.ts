@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback } from 'react';
 
 import { isBrowser } from './environment';
 import {
@@ -45,44 +45,137 @@ export type WebStorageOptions = { key: string } & WriteOptions & VersionOptions;
 /** The property that holds the version; a schema can't use it as a field. */
 const VERSION_FIELD = '__v';
 
-/**
- * Returns the object stored under `key`, or `null` if there is nothing usable:
- * the key is missing, the value is not a JSON object, or the storage is
- * unavailable (disabled storage, sandboxed iframes, ...). Accessing
- * `window.localStorage` itself can throw, so it happens inside the `try`.
+/*
+ * Each `area` + `key` is an external store shared by every hook and helper
+ * on the page: writes notify the hooks subscribed to that key, and the
+ * `storage` event brings in changes from other tabs.
  */
-export function readFromWebStorage(
-  area: WebStorageArea,
-  key: string,
-): Record<string, any> | null {
+const storeId = (area: WebStorageArea, key: string) => `${area}:${key}`;
+
+const listeners = new Map<string, Set<() => void>>();
+
+const notify = (id: string) =>
+  listeners.get(id)?.forEach((listener) => listener());
+
+/**
+ * Raw values that couldn't be written (storage full or unavailable). They're
+ * read instead of the storage until a write succeeds, so the hooks keep
+ * working in memory.
+ */
+const unsavedValues = new Map<string, string>();
+
+/** For tests: forget the in-memory values. */
+export const resetUnsavedWebStorageValues = () => unsavedValues.clear();
+
+/** The raw stored string, or `null`; accessing `window.localStorage` itself can throw. */
+function readRaw(area: WebStorageArea, key: string): string | null {
   if (!isBrowser()) return null;
 
-  try {
-    const raw = window[area].getItem(key);
-    const parsed: unknown = raw === null ? null : JSON.parse(raw);
+  const unsaved = unsavedValues.get(storeId(area, key));
+  if (unsaved !== undefined) return unsaved;
 
-    return parsed !== null &&
-      typeof parsed === 'object' &&
-      !Array.isArray(parsed)
-      ? (parsed as Record<string, any>)
-      : null;
+  try {
+    return window[area].getItem(key);
   } catch {
     return null;
   }
 }
 
-export function writeToWebStorage(
+const parseCache = new Map<
+  string,
+  { raw: string | null; parsed: Record<string, any> | null }
+>();
+
+/**
+ * Returns the object stored under `key`, or `null` if there is nothing usable:
+ * the key is missing, the value is not a JSON object, or the storage is
+ * unavailable (disabled storage, sandboxed iframes, ...). The hooks read on
+ * every render, so the value is parsed once per stored string.
+ */
+function readFromWebStorage(
+  area: WebStorageArea,
+  key: string,
+): Record<string, any> | null {
+  const id = storeId(area, key);
+  const raw = readRaw(area, key);
+  const cached = parseCache.get(id);
+
+  if (cached && cached.raw === raw) return cached.parsed;
+
+  let parsed: Record<string, any> | null = null;
+  try {
+    const value: unknown = raw === null ? null : JSON.parse(raw);
+
+    if (value !== null && typeof value === 'object' && !Array.isArray(value)) {
+      parsed = value as Record<string, any>;
+    }
+  } catch {
+    // corrupted JSON reads as nothing stored
+  }
+  parseCache.set(id, { raw, parsed });
+
+  return parsed;
+}
+
+/**
+ * Writes `data` and, unless `silent`, notifies the hooks using this key.
+ * A failed write keeps the value in memory instead.
+ */
+function writeToWebStorage(
   area: WebStorageArea,
   key: string,
   data: object,
+  silent: boolean,
 ) {
   if (!isBrowser()) return;
 
+  const id = storeId(area, key);
+  const raw = JSON.stringify(data);
+
   try {
-    window[area].setItem(key, JSON.stringify(data));
+    window[area].setItem(key, raw);
+    unsavedValues.delete(id);
   } catch {
-    // storage is unavailable or full: keep working with the in-memory state
+    // storage is unavailable or full: keep working with the in-memory value
+    unsavedValues.set(id, raw);
   }
+  if (!silent) notify(id);
+}
+
+/** Subscribes to changes of one key, in this tab and in other tabs. */
+export function subscribeToWebStorage(
+  area: WebStorageArea,
+  key: string,
+  listener: () => void,
+) {
+  const id = storeId(area, key);
+  const keyListeners = listeners.get(id) ?? new Set();
+  keyListeners.add(listener);
+  listeners.set(id, keyListeners);
+
+  // another tab changed the key (`key` is null when it cleared the storage)
+  const onStorage = (event: StorageEvent) => {
+    let storageArea: globalThis.Storage | undefined;
+    try {
+      storageArea = window[area];
+    } catch {
+      return;
+    }
+    if (
+      event.storageArea === storageArea &&
+      (event.key === key || event.key === null)
+    ) {
+      unsavedValues.delete(id);
+      listener();
+    }
+  };
+  window.addEventListener('storage', onStorage);
+
+  return () => {
+    keyListeners.delete(listener);
+    if (keyListeners.size === 0) listeners.delete(id);
+    window.removeEventListener('storage', onStorage);
+  };
 }
 
 /** Writes `data`, with the version first if there is one. */
@@ -91,27 +184,69 @@ function writeFields(
   key: string,
   data: object,
   version: number | undefined,
+  silent = false,
 ) {
   writeToWebStorage(
     area,
     key,
     version === undefined ? data : { [VERSION_FIELD]: version, ...data },
+    silent,
   );
 }
+
+const fieldsCache = new Map<
+  string,
+  {
+    parsed: Record<string, any> | null;
+    version: number | undefined;
+    migrate: VersionOptions['migrate'];
+    fields: Record<string, any> | null;
+  }
+>();
 
 /**
  * The stored fields for the current version: as stored when there's no
  * `version`, migrated (and written back) when the stored version differs,
- * and `null` when nothing usable is stored.
+ * and `null` when nothing usable is stored. The result is cached per stored
+ * value, so a failing `migrate` isn't retried on every render.
  */
 function readFields(
   area: WebStorageArea,
-  { key, version, migrate }: WebStorageOptions,
+  options: WebStorageOptions,
 ): Record<string, any> | null {
+  const { key, version, migrate } = options;
   const parsed = readFromWebStorage(area, key);
 
   if (parsed === null || version === undefined) return parsed;
 
+  const id = storeId(area, key);
+  const cached = fieldsCache.get(id);
+  if (
+    cached &&
+    cached.parsed === parsed &&
+    cached.version === version &&
+    cached.migrate === migrate
+  ) {
+    return cached.fields;
+  }
+
+  const fields = migrateFields(area, options, parsed);
+  // after a migration the stored value changed: cache it under the new value
+  fieldsCache.set(id, {
+    parsed: readFromWebStorage(area, key),
+    version,
+    migrate,
+    fields,
+  });
+
+  return fields;
+}
+
+function migrateFields(
+  area: WebStorageArea,
+  { key, version, migrate }: WebStorageOptions,
+  parsed: Record<string, any>,
+): Record<string, any> | null {
   // data stored without a version (1.x, or before `version` was added) is 0
   const { [VERSION_FIELD]: storedVersion = 0, ...fields } = parsed;
 
@@ -124,7 +259,9 @@ function readFields(
   try {
     const migrated = migrate(fields, storedVersion);
 
-    writeFields(area, key, migrated, version);
+    // silent: this can run during render, and the data didn't change for
+    // the other hooks, which migrate the same way
+    writeFields(area, key, migrated, version, true);
 
     return migrated;
   } catch {
@@ -142,6 +279,8 @@ function readField(
   return value === null || value === undefined ? null : String(value);
 }
 
+const noServerValue = () => null;
+
 /**
  * The hook behind `useLocalStorageState` / `useSessionStorageState`.
  */
@@ -154,37 +293,35 @@ export function useWebStorageState<
   options: WebStorageOptions,
 ): ReturnType<typeof usePersistentState> {
   const { key, version, omitDefaults } = options;
-  // a migration runs at most once per key: the first read writes the
-  // migrated data back with the current version
-  // nothing stored reads as an empty object, i.e. the defaults
-  const readParsed = () =>
-    (readFields(area, options) ?? {}) as Record<keyof T, string | undefined>;
 
-  const [stored, setStored] = useState(() => ({ key, parsed: readParsed() }));
-
-  // the key changed: load the data stored under the new key
-  // (usePersistentState picks it up because `get` returns new values)
-  let { parsed } = stored;
-  if (stored.key !== key) {
-    parsed = readParsed();
-    setStored({ key, parsed });
-  }
-
-  const get = useCallback((key: keyof T) => readField(parsed, key), [parsed]);
+  // Reads the storage itself (parsed once per stored value), so a changed
+  // `key`, another component or another tab is picked up. Nothing stored
+  // reads as the defaults. A migration runs on the first read and is written
+  // back, so it runs once.
+  const get = (field: keyof T) =>
+    readField(readFields(area, options) ?? {}, field);
 
   const save = useCallback(
     (data: Record<keyof T, string | undefined>) => {
-      setStored({ key, parsed: data });
       writeFields(area, key, data, version);
     },
     [area, key, version],
+  );
+
+  const subscribe = useCallback(
+    (listener: () => void) => subscribeToWebStorage(area, key, listener),
+    [area, key],
   );
 
   return usePersistentState(
     schema,
     {
       get,
+      // the server can't read the browser's storage: it renders the defaults,
+      // and so does hydration
+      getServerValue: noServerValue,
       save,
+      subscribe,
     },
     { omitDefaults },
   );
