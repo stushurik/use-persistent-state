@@ -33,7 +33,7 @@ describe('writing search params', () => {
     const { result } = renderHook(() =>
       useSearchParamsState(
         { page: $Number({ defaultValue: 1 }) },
-        { replace: true },
+        { history: 'replace' },
       ),
     );
 

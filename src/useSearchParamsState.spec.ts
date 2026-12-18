@@ -129,11 +129,29 @@ describe('useSearchParamsState', () => {
     expect(pushState).toHaveBeenCalledTimes(1);
   });
 
-  it('should replace the history entry with the replace option', () => {
+  it("should push a history entry with history: 'push'", () => {
+    const pushState = jest.spyOn(window.history, 'pushState');
+    const { result } = renderHook(() =>
+      useSearchParamsState(schema, { history: 'push' }),
+    );
+
+    act(() => {
+      result.current[1]({ page: 2 });
+    });
+
+    expect(pushState).toHaveBeenCalledTimes(1);
+  });
+
+  it('should reject the 2.x `replace` option at the type level', () => {
+    // @ts-expect-error renamed to `history: 'replace'` in 3.0
+    renderHook(() => useSearchParamsState(schema, { replace: true }));
+  });
+
+  it("should replace the history entry with history: 'replace'", () => {
     const pushState = jest.spyOn(window.history, 'pushState');
     const replaceState = jest.spyOn(window.history, 'replaceState');
     const { result } = renderHook(() =>
-      useSearchParamsState(schema, { replace: true }),
+      useSearchParamsState(schema, { history: 'replace' }),
     );
 
     act(() => {
@@ -234,7 +252,7 @@ describe('persistSearchParams', () => {
     persistSearchParams(
       schema,
       { page: 2, query: '', archived: false, tags: [] as string[] },
-      { replace: true },
+      { history: 'replace' },
     );
 
     expect(replaceState).toHaveBeenCalledTimes(1);

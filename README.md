@@ -310,10 +310,10 @@ setState((prev) => ({ ...prev, page: 2 })); // URL becomes ?page=2
 
 - Query params that aren't in the schema are kept, as are the URL hash and `history.state`.
 - Missing (`null`) values are removed from the URL; `''` is kept (`?query=`).
-- Each update **pushes** a new history entry by default. Pass `{ replace: true }` to replace the current entry instead:
+- Each update **pushes** a new history entry by default. Pass `{ history: 'replace' }` to replace the current entry instead:
 
 ```ts
-const [state, setState] = useSearchParamsState(schema, { replace: true });
+const [state, setState] = useSearchParamsState(schema, { history: 'replace' });
 ```
 
 This hook works with `window.history` directly. **If your app uses React Router**, use [`@sasha.p/react-router-persistent-state`](https://github.com/stushurik/react-router-persistent-state) instead (see [Ecosystem](#ecosystem)).
@@ -378,7 +378,11 @@ import {
 const values = getPersistedSearchParams(schema);
 
 persistSearchParams(schema, { page: 2, filter: 'shoes' });
-persistSearchParams(schema, { page: 2, filter: 'shoes' }, { replace: true });
+persistSearchParams(
+  schema,
+  { page: 2, filter: 'shoes' },
+  { history: 'replace' },
+);
 ```
 
 Like `useSearchParamsState`, `persistSearchParams` changes only the schema's fields: query params that aren't in the schema are kept, and fields that are `null` are removed.
