@@ -32,7 +32,7 @@ Rules that keep an adapter correct:
 2. **`get` doesn't need to be stable.** A new function on every render (`searchParams.get.bind(searchParams)`) is fine: the hook compares the _values_ it returns, so equal values cause no extra renders.
 3. **Re-render when the storage changes from outside.** The hook re-reads the state when `get` starts returning different values. For URL state, that means the component must re-render on navigation: the router's own hooks (`useSearchParams`, ...) already do that.
 4. **Keep what you don't own.** `save` gets only the schema's fields. Merge them into the current query string, don't replace it. Other components and `utm_*` params live there too.
-5. **Remove `undefined` fields.** They're `null` values, defaults left out by `omitDefaults`, or fields being cleared.
+5. **Remove `undefined` fields.** They're `null` values, defaults left out (`omitDefaults`, on by default), or fields being cleared.
 6. **Don't write during render.** `save` is called from the event handler that called `setState`, so it may update router state.
 
 Pass `WriteOptions` (`omitDefaults`) through as the third argument of `usePersistentState`, so your adapter supports the same options as the built-in hooks.

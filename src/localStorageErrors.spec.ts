@@ -55,10 +55,8 @@ describe('localStorage failures', () => {
       });
 
       expect(result.current[0]).toEqual({ count: 2, name: 'guest' });
-      expect(JSON.parse(localStorage.getItem(key)!)).toEqual({
-        count: '2',
-        name: 'guest',
-      });
+      // `name` is the default, so it's left out (omitDefaults)
+      expect(JSON.parse(localStorage.getItem(key)!)).toEqual({ count: '2' });
     });
 
     it('should return defaults from getPersistedLocalStorageValues', () => {

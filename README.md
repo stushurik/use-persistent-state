@@ -260,7 +260,7 @@ const [state, setState] = useLocalStorageState(schema, { key: 'app-settings' });
 
 state.theme; // "light"
 setState((prev) => ({ ...prev, theme: 'dark' }));
-// localStorage['app-settings'] === '{"theme":"dark","count":"0"}'
+// localStorage['app-settings'] === '{"theme":"dark"}' (count 0 is the default)
 ```
 
 ### Versioning stored data
@@ -275,7 +275,7 @@ const [state, setState] = useLocalStorageState(schema, {
   migrate: ({ search, ...fields }, storedVersion) =>
     storedVersion < 2 ? { ...fields, query: search } : fields,
 });
-// localStorage['filters'] === '{"__v":2,"query":"shoes","page":"1"}'
+// localStorage['filters'] === '{"__v":2,"query":"shoes","page":"3"}'
 ```
 
 - The version is stored as `__v` next to the fields, so `__v` can't be a schema field. Data stored without a version counts as version `0`.
@@ -328,13 +328,19 @@ const [state, setState] = usePersistentState(schema, storage);
 
 ### Leaving defaults out of the storage
 
-By default every field is written, including fields that equal their default (`?page=1`). Pass `omitDefaults: true` to leave those out: they're removed from the URL or left out of the localStorage object. Reading a missing field gives the default, so the state is the same.
+Fields that equal their default aren't written: they're removed from the URL or left out of the stored object, so a list at its default state has a clean URL (no `?page=1`). Reading a missing field gives the default, so the state is the same.
 
 ```ts
-const [state, setState] = useSearchParamsState(schema, { omitDefaults: true });
+const [state, setState] = useSearchParamsState(schema);
 
 setState((prev) => ({ ...prev, page: 2 })); // ?page=2
 setState((prev) => ({ ...prev, page: 1 })); // page=1 is the default: the param is removed
+```
+
+Pass `omitDefaults: false` to write every field, e.g. when a server or analytics reads the URL with different defaults:
+
+```ts
+useSearchParamsState(schema, { omitDefaults: false }); // ?page=1
 ```
 
 The option is available on every hook (`usePersistentState` takes it as the third argument) and every non-hook helper, including `serialize`. Values are compared in their serialized form, so it also works for arrays and custom data types. Fields without a default are always written.
@@ -480,7 +486,7 @@ The hooks don't access `window` or `localStorage` on the server: they render wit
 
 ### Pagination and filters in the URL
 
-Shareable, bookmarkable, and back/forward-friendly. `omitDefaults` keeps the URL short (no `?page=1`):
+Shareable, bookmarkable, and back/forward-friendly. Defaults aren't written, so the URL stays short (no `?page=1`):
 
 ```tsx
 const filtersSchema = {
@@ -491,9 +497,7 @@ const filtersSchema = {
 };
 
 function ProductList() {
-  const [filters, setFilters] = useSearchParamsState(filtersSchema, {
-    omitDefaults: true,
-  });
+  const [filters, setFilters] = useSearchParamsState(filtersSchema);
 
   // a new search starts from the first page
   const search = (query: string) =>

@@ -57,7 +57,7 @@ describe('omitDefaults', () => {
       ).toEqual({ page: '2', query: '', tags: 'a', ids: '2,1', note: 'x' });
     });
 
-    it('should write defaults when the option is off (the default)', () => {
+    it('should be on by default', () => {
       expect(
         serialize(schema, {
           page: 1,
@@ -66,6 +66,28 @@ describe('omitDefaults', () => {
           ids: [1, 2],
           note: null,
         }),
+      ).toEqual({
+        page: undefined,
+        query: undefined,
+        tags: undefined,
+        ids: undefined,
+        note: undefined,
+      });
+    });
+
+    it('should write defaults with omitDefaults: false', () => {
+      expect(
+        serialize(
+          schema,
+          {
+            page: 1,
+            query: 'all',
+            tags: [],
+            ids: [1, 2],
+            note: null,
+          },
+          { omitDefaults: false },
+        ),
       ).toEqual({
         page: '1',
         query: 'all',
@@ -83,6 +105,33 @@ describe('omitDefaults', () => {
   });
 
   describe('useSearchParamsState', () => {
+    it('should leave defaults out without the option (the default)', () => {
+      const { result } = renderHook(() => useSearchParamsState(schema));
+
+      act(() => {
+        result.current[1]((prev) => ({ ...prev, page: 1, query: 'shoes' }));
+      });
+
+      expect(search()).toEqual({ query: 'shoes' });
+    });
+
+    it('should write defaults with omitDefaults: false', () => {
+      const { result } = renderHook(() =>
+        useSearchParamsState(schema, { omitDefaults: false }),
+      );
+
+      act(() => {
+        result.current[1]((prev) => ({ ...prev, query: 'shoes' }));
+      });
+
+      expect(search()).toEqual({
+        page: '1',
+        query: 'shoes',
+        tags: '[]',
+        ids: '1,2',
+      });
+    });
+
     it('should remove a param when it is set back to its default', () => {
       window.history.replaceState(null, '', '/list?page=3&utm_source=mail');
 
@@ -158,6 +207,21 @@ describe('omitDefaults', () => {
   });
 
   describe('useLocalStorageState', () => {
+    it('should write defaults with omitDefaults: false', () => {
+      persistToLocalStorage(
+        schema,
+        { page: 1, query: 'all', tags: [], ids: [1, 2], note: null },
+        { key: 'filters', omitDefaults: false },
+      );
+
+      expect(JSON.parse(localStorage.getItem('filters')!)).toEqual({
+        page: '1',
+        query: 'all',
+        tags: '[]',
+        ids: '1,2',
+      });
+    });
+
     it('should leave default fields out of the stored object', () => {
       const { result } = renderHook(() =>
         useLocalStorageState(schema, { key: 'filters', omitDefaults: true }),
