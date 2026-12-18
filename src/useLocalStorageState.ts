@@ -4,10 +4,12 @@ import {
   getPersistedWebStorageValues,
   persistWebStorageValues,
   useWebStorageState,
+  PersistWebStorageOptions,
   WebStorageOptions,
 } from './webStorage';
 
 type LocalStorageOptions = WebStorageOptions;
+type PersistLocalStorageOptions = PersistWebStorageOptions;
 
 /** Persists the state as one JSON object under `key` in localStorage. */
 // `ReturnType<typeof usePersistentState<T>>` uses an instantiation expression
@@ -47,21 +49,21 @@ export function getPersistedValues<
 // (see `serialize` in utils.ts for why the order matters).
 export function persistValues<S extends Record<string, DataType<any, unknown>>>(
   schema: S,
-  data: InferFromSchema<S>,
-  options: LocalStorageOptions,
+  data: Partial<InferFromSchema<S>>,
+  options: PersistLocalStorageOptions,
 ): void;
 export function persistValues<T extends object>(
   schema: SchemaFromData<T>,
-  data: T,
-  options: LocalStorageOptions,
+  data: Partial<T>,
+  options: PersistLocalStorageOptions,
 ): void;
 export function persistValues<
   S extends Record<string, DataType<any>>,
   T extends InferFromSchema<S> = InferFromSchema<S>,
 >(
   schema: S & { [K in keyof T]: DataType<T[K]> },
-  data: T,
-  options: LocalStorageOptions,
+  data: Partial<T>,
+  options: PersistLocalStorageOptions,
 ): void {
   persistWebStorageValues<T>('localStorage', schema, data, options);
 }

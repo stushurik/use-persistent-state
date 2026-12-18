@@ -86,13 +86,31 @@ describe('useSearchParamsState', () => {
     expect(new URLSearchParams(window.location.search).get('page')).toBe('5');
   });
 
-  it('should reset fields missing from the update to their defaults', () => {
+  it('should keep fields missing from the update', () => {
     window.history.replaceState(null, '', '/list?page=4&query=shoes');
 
     const { result } = renderHook(() => useSearchParamsState(schema));
 
     act(() => {
       result.current[1]({ page: 5 });
+    });
+
+    expect(result.current[0]).toEqual({
+      page: 5,
+      query: 'shoes',
+      archived: false,
+      tags: [],
+    });
+    expect(window.location.search).toBe('?page=5&query=shoes');
+  });
+
+  it('should reset fields missing from the update with replace', () => {
+    window.history.replaceState(null, '', '/list?page=4&query=shoes');
+
+    const { result } = renderHook(() => useSearchParamsState(schema));
+
+    act(() => {
+      result.current[1]({ page: 5 }, { replace: true });
     });
 
     expect(result.current[0]).toEqual({

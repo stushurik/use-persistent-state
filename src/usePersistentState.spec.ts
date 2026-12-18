@@ -120,11 +120,34 @@ describe('usePersistentState', () => {
     });
   });
 
-  it('should reset state with empty object', () => {
-    initState();
+  it('should keep the state with an empty object', () => {
+    const state = initState();
 
     act(() => {
       hookResult.result.current[1]({});
+    });
+
+    expect(hookResult.result.current[0]).toEqual(state);
+  });
+
+  it('should keep a field set to undefined', () => {
+    const state = initState();
+
+    act(() => {
+      hookResult.result.current[1]({ paramA: undefined, paramB: 7 });
+    });
+
+    expect(hookResult.result.current[0]).toEqual({
+      paramA: state.paramA,
+      paramB: 7,
+    });
+  });
+
+  it('should reset the state with an empty object and replace', () => {
+    initState();
+
+    act(() => {
+      hookResult.result.current[1]({}, { replace: true });
     });
 
     act(() => {
@@ -137,8 +160,8 @@ describe('usePersistentState', () => {
     });
   });
 
-  it('should allow partial update', () => {
-    initState();
+  it('should merge a partial update', () => {
+    const state = initState();
 
     const paramB = getRandomInt(0, 100);
 
@@ -151,12 +174,22 @@ describe('usePersistentState', () => {
     });
 
     expect(hookResult.result.current[0]).toEqual({
-      paramA: 0,
+      paramA: state.paramA,
       paramB,
     });
   });
 
-  it('should provide default state params if partial updates are applied during multiple imidiate updates', () => {
+  it('should reset the fields missing from a partial update with replace', () => {
+    initState();
+
+    act(() => {
+      hookResult.result.current[1]({ paramB: 5 }, { replace: true });
+    });
+
+    expect(hookResult.result.current[0]).toEqual({ paramA: 0, paramB: 5 });
+  });
+
+  it('should merge partial updates applied during multiple immediate updates', () => {
     const newState = initState();
 
     const paramA = getRandomInt(0, 100);
@@ -181,7 +214,7 @@ describe('usePersistentState', () => {
 
     expect(hookResult.result.current[0]).toEqual({
       paramA: newState.paramA + paramA * 3,
-      paramB,
+      paramB: newState.paramB + paramB,
     });
   });
 });

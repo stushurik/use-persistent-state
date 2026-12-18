@@ -34,6 +34,7 @@ export {
   type InferFromSchema,
   type DataTypeContext,
   type WriteOptions,
+  type SetStateOptions,
   type Storage,
   type ReadonlyStorage,
 } from './types';

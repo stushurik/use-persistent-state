@@ -43,6 +43,19 @@ export interface Storage<Key = string> extends ReadonlyStorage<Key> {
  * be assigned where a `DataType<string | null, string | null>` is expected
  * (see `SchemaFromData`).
  */
+/**
+ * Options of a single update: `setState(update, options)` and the non-hook
+ * writers (`persistSearchParams`, `persistToLocalStorage`, ...).
+ */
+export interface SetStateOptions {
+  /**
+   * Replace the state instead of merging the update into it: fields missing
+   * from the update get their defaults (or `null`). Defaults to `false`, so a
+   * missing (or `undefined`) field keeps its current value.
+   */
+  replace?: boolean;
+}
+
 /** How the hooks and helpers write to the storage. */
 export interface WriteOptions {
   /**
