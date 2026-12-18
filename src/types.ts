@@ -49,7 +49,8 @@ export interface WriteOptions {
    * Don't write fields whose value equals their default: they're removed from
    * the URL or left out of the stored object. Reading a missing field gives
    * the default, so the state is the same. Values are compared in their
-   * serialized form. Defaults to `false`.
+   * serialized form. Defaults to `true`; pass `false` to write every field,
+   * e.g. when something else reads the storage with different defaults.
    */
   omitDefaults?: boolean;
 }

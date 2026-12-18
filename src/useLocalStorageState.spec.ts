@@ -92,10 +92,10 @@ describe('useLocalStorageState', () => {
         count: 1,
         enabled: false,
       });
+      // `enabled` is the default, so it's left out (omitDefaults)
       expect(JSON.parse(storage.getItem('settings')!)).toEqual({
         name: 'jane',
         count: '1',
-        enabled: 'false',
       });
     });
 
