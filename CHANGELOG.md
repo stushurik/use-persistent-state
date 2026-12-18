@@ -10,9 +10,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **BREAKING:** `omitDefaults` is on by default: fields equal to their default aren't written (no `?page=1` in the URL, no default fields in the stored object). Reading a missing field gives the default, so the state is the same, but code outside the library that reads the URL or the storage sees fewer fields. Pass `omitDefaults: false` to keep writing them ([#49](https://github.com/stushurik/use-persistent-state/issues/49)).
 - **BREAKING:** the URL history option of `useSearchParamsState` and `persistSearchParams` is renamed from `replace: true` to `history: 'replace'` (`'push'` is the default). Replace `{ replace: true }` with `{ history: 'replace' }`; TypeScript reports the old option. `replace` is reserved for replacing the state ([#65](https://github.com/stushurik/use-persistent-state/issues/65)).
 
+- **BREAKING:** `setState` **merges** the update into the state: fields missing from the update (or `undefined`) keep their values instead of being reset to their defaults. Pass `{ replace: true }` as the second argument for the old behaviour: `setState(update, { replace: true })`. Code that relied on leaving fields out to reset them must add `{ replace: true }`; TypeScript can't detect this ([#48](https://github.com/stushurik/use-persistent-state/issues/48)).
+- The non-hook writers (`persistSearchParams`, `persistToLocalStorage`, `persistToSessionStorage`) merge in the same way and take `replace: true`. Their `data` argument is now `Partial`, so existing calls with every field keep working unchanged. In localStorage and sessionStorage, fields that aren't in the schema are dropped from the stored object ([#48](https://github.com/stushurik/use-persistent-state/issues/48)).
+
+### Added
+
+- `SetStateOptions` type (`{ replace?: boolean }`).
+
 ### Removed
 
-- **BREAKING:** `useLocalStorageState.RESET_VALUE`, an undocumented property of the hook that set the object used when nothing is stored. Nothing stored always reads as the defaults now. To reset the state to the defaults, call `setState` with the defaults ([#62](https://github.com/stushurik/use-persistent-state/issues/62)).
+- **BREAKING:** `useLocalStorageState.RESET_VALUE`, an undocumented property of the hook that set the object used when nothing is stored. Nothing stored always reads as the defaults now. To reset the state to the defaults, call `setState({}, { replace: true })` ([#62](https://github.com/stushurik/use-persistent-state/issues/62)).
 
 ## [2.0.0] - 2026-12-17
 

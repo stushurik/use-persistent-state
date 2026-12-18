@@ -65,14 +65,16 @@ describe('helper type inference', () => {
   it('should still reject data that does not match the schema', () => {
     // @ts-expect-error: page must be a number
     serialize(schema, { page: '2', filter: null, tags: [] });
-    // @ts-expect-error: tags is missing
-    persistSearchParams(schema, { page: 2, filter: null });
-    // @ts-expect-error: filter must be a string or null
-    persistToLocalStorage(
-      schema,
-      { page: 2, filter: 1, tags: [] },
-      { key: 'k' },
-    );
+    // type checks only: these calls would fail at runtime
+    const neverCalled = () => {
+      // @ts-expect-error: tags must be a string array
+      persistSearchParams(schema, { tags: 'a' });
+      // @ts-expect-error: filter must be a string or null
+      persistToLocalStorage(schema, { filter: 1 }, { key: 'k' });
+    };
+    void neverCalled;
+    // the writers merge, so fields may be left out
+    persistSearchParams(schema, { page: 2 });
 
     expect(true).toBe(true);
   });

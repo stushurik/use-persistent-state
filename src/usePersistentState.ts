@@ -10,15 +10,23 @@ import {
   DataType,
   SchemaFromData,
   InferFromSchema,
+  SetStateOptions,
   Storage,
   WriteOptions,
 } from './types';
 import { getValues, serialize } from './utils';
 
 // `Partial<T>` because an update may leave fields out. Fields that are left
-// out are reset to their defaults, not kept (see `setData` below).
+// out keep their values, or get their defaults with `{ replace: true }`
+// (see `setData` below).
 type Update<T> = Partial<T> | ((params: T) => Partial<T>);
-type UpdateCallback<T> = (upd: Update<T>) => void;
+type UpdateCallback<T> = (upd: Update<T>, options?: SetStateOptions) => void;
+
+/** `update` without the fields that are `undefined`: those keep their value. */
+const definedFields = <T extends object>(update: Partial<T>): Partial<T> =>
+  Object.fromEntries(
+    Object.entries(update).filter(([, value]) => value !== undefined),
+  ) as Partial<T>;
 
 const useIsomorphicLayoutEffect =
   typeof window === 'undefined' ? useEffect : useLayoutEffect;
@@ -109,7 +117,7 @@ export function usePersistentState<
   writeOptionsRef.current = options;
 
   const setData = useCallback(
-    (update: Update<T>) => {
+    (update: Update<T>, options?: SetStateOptions) => {
       const schema = schemaRef.current;
 
       // a function update gets the latest state, so several updates in one
@@ -117,12 +125,12 @@ export function usePersistentState<
       const partialParamsAfterUpdate =
         typeof update === 'function' ? update(latestDataRef.current) : update;
 
-      // a storage that returns nothing yields the defaults; the update is
-      // spread over them, so fields missing from the update get defaults
-      const data = {
-        ...getValues<T>(schema, { get: () => null }),
-        ...partialParamsAfterUpdate,
-      };
+      // merge into the latest state, or, with `replace`, into the defaults
+      // (a storage that returns nothing yields the defaults)
+      const base = options?.replace
+        ? getValues<T>(schema, { get: () => null })
+        : latestDataRef.current;
+      const data = { ...base, ...definedFields(partialParamsAfterUpdate) };
 
       const serialized = serialize(schema, data, writeOptionsRef.current);
 

@@ -3,6 +3,7 @@ import {
   InferFromSchema,
   DataType,
   ReadonlyStorage,
+  SetStateOptions,
   WriteOptions,
 } from './types';
 
@@ -92,4 +93,26 @@ export function serialize<
 
     return { ...acc, [key]: isDefault ? undefined : serialized };
   }, {} as Record<keyof T, string | undefined>);
+}
+
+/**
+ * The serialized fields an update changes, for the non-hook writers. With
+ * `replace`, every schema field (missing ones are `undefined`, i.e. removed);
+ * otherwise only the fields present in `data` with a value other than
+ * `undefined`, so the caller keeps the stored values of the others.
+ */
+export function serializeUpdate<T extends object>(
+  schema: SchemaFromData<T>,
+  data: Partial<T>,
+  options?: WriteOptions & SetStateOptions,
+): Partial<Record<keyof T, string | undefined>> {
+  const serialized = serialize<T>(schema, data as T, options);
+
+  if (options?.replace) return serialized;
+
+  return Object.fromEntries(
+    Object.entries(serialized).filter(
+      ([key]) => data[key as keyof T] !== undefined,
+    ),
+  ) as Partial<Record<keyof T, string | undefined>>;
 }

@@ -5,6 +5,7 @@ import {
   DataType,
   SchemaFromData,
   InferFromSchema,
+  SetStateOptions,
   WriteOptions,
 } from './types';
 import { usePersistentState } from './usePersistentState';
@@ -13,9 +14,10 @@ import {
   SetQueryOptions,
   setURLSearchParams,
 } from './useSearchParams';
-import { getValues, serialize } from './utils';
+import { getValues, serializeUpdate } from './utils';
 
 type SearchParamsOptions = SetQueryOptions & WriteOptions;
+type PersistSearchParamsOptions = SearchParamsOptions & SetStateOptions;
 
 /**
  * The current query params with the serialized schema fields applied: fields
@@ -92,24 +94,26 @@ export function getPersistedValues<
 // (see `serialize` in utils.ts for why the order matters).
 export function persistValues<S extends Record<string, DataType<any, unknown>>>(
   schema: S,
-  data: InferFromSchema<S>,
-  options?: SearchParamsOptions,
+  data: Partial<InferFromSchema<S>>,
+  options?: PersistSearchParamsOptions,
 ): void;
 export function persistValues<T extends object>(
   schema: SchemaFromData<T>,
-  data: T,
-  options?: SearchParamsOptions,
+  data: Partial<T>,
+  options?: PersistSearchParamsOptions,
 ): void;
 export function persistValues<
   S extends Record<string, DataType<any>>,
   T extends InferFromSchema<S> = InferFromSchema<S>,
 >(
   schema: S & { [K in keyof T]: DataType<T[K]> },
-  data: T,
-  options?: SearchParamsOptions,
+  data: Partial<T>,
+  options?: PersistSearchParamsOptions,
 ): void {
-  // like the hook: only the schema's fields change, other params are kept
-  setURLSearchParams(mergeWithCurrentParams(serialize(schema, data, options)), {
-    history: options?.history,
-  });
+  // like the hook: only the updated fields change (all schema fields with
+  // `replace`), other params are kept
+  setURLSearchParams(
+    mergeWithCurrentParams(serializeUpdate<T>(schema, data, options)),
+    { history: options?.history },
+  );
 }

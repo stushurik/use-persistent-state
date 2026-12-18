@@ -32,8 +32,9 @@ describe('schema updates', () => {
 
     rerender({ defaultPage: 5 });
 
+    // replace: the missing `page` gets the latest default
     act(() => {
-      result.current[1]({ size: 20 });
+      result.current[1]({ size: 20 }, { replace: true });
     });
 
     expect(result.current[0]).toEqual({ page: 5, size: 20 });

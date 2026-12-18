@@ -4,10 +4,12 @@ import {
   getPersistedWebStorageValues,
   persistWebStorageValues,
   useWebStorageState,
+  PersistWebStorageOptions,
   WebStorageOptions,
 } from './webStorage';
 
 type SessionStorageOptions = WebStorageOptions;
+type PersistSessionStorageOptions = PersistWebStorageOptions;
 
 /**
  * Persists the state as one JSON object under `key` in sessionStorage: kept
@@ -47,21 +49,21 @@ export function getPersistedValues<
 // (see `serialize` in utils.ts for why the order matters).
 export function persistValues<S extends Record<string, DataType<any, unknown>>>(
   schema: S,
-  data: InferFromSchema<S>,
-  options: SessionStorageOptions,
+  data: Partial<InferFromSchema<S>>,
+  options: PersistSessionStorageOptions,
 ): void;
 export function persistValues<T extends object>(
   schema: SchemaFromData<T>,
-  data: T,
-  options: SessionStorageOptions,
+  data: Partial<T>,
+  options: PersistSessionStorageOptions,
 ): void;
 export function persistValues<
   S extends Record<string, DataType<any>>,
   T extends InferFromSchema<S> = InferFromSchema<S>,
 >(
   schema: S & { [K in keyof T]: DataType<T[K]> },
-  data: T,
-  options: SessionStorageOptions,
+  data: Partial<T>,
+  options: PersistSessionStorageOptions,
 ): void {
   persistWebStorageValues<T>('sessionStorage', schema, data, options);
 }

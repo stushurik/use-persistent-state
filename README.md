@@ -53,9 +53,7 @@ function App() {
     <div>
       <p>Hello, {state.username}</p>
       <button
-        onClick={() =>
-          setState((prev) => ({ ...prev, darkMode: !prev.darkMode }))
-        }
+        onClick={() => setState((prev) => ({ darkMode: !prev.darkMode }))}
       >
         Toggle Dark Mode
       </button>
@@ -64,8 +62,7 @@ function App() {
 }
 ```
 
-> ⚠️ `setState` **replaces** the state: fields you leave out are reset to their defaults.
-> To change a single field, spread the previous state as shown above. See [Updating state](#updating-state).
+`setState` **merges** the update into the state, like a class component's `setState`: fields you leave out keep their values. See [Updating state](#updating-state).
 
 ---
 
@@ -226,25 +223,28 @@ If the storage can't be read (corrupted JSON in localStorage, storage disabled, 
 
 ### Updating state
 
-`setState` accepts an object or a function of the previous state:
-
-```ts
-setState({ page: 2, filter: 'shoes' });
-setState((prev) => ({ ...prev, page: prev.page + 1 }));
-```
-
-**Fields missing from the update are reset to their defaults** (or `null`), not kept:
+`setState` accepts an object or a function of the previous state, and **merges** the result into the state:
 
 ```ts
 // state: { page: 3, filter: 'shoes' }
 setState({ page: 4 });
-// state: { page: 4, filter: null }   ← filter was reset
+// state: { page: 4, filter: 'shoes' }  ← filter was kept
 
-setState((prev) => ({ ...prev, page: 4 }));
-// state: { page: 4, filter: 'shoes' } ← filter was kept
+setState((prev) => ({ page: prev.page + 1 }));
+// state: { page: 5, filter: 'shoes' }
 ```
 
-So `setState({})` resets everything to defaults.
+- A field that's missing or `undefined` keeps its value.
+- `null` clears a field: it's removed from the storage and reads as `null` (only fields without a default accept `null`).
+
+Pass `{ replace: true }` to **replace** the state instead: fields missing from the update get their defaults (or `null`):
+
+```ts
+setState({ page: 4 }, { replace: true });
+// state: { page: 4, filter: null }  ← filter was reset
+
+setState({}, { replace: true }); // everything back to the defaults
+```
 
 ### `useLocalStorageState`
 
@@ -259,7 +259,7 @@ const schema = {
 const [state, setState] = useLocalStorageState(schema, { key: 'app-settings' });
 
 state.theme; // "light"
-setState((prev) => ({ ...prev, theme: 'dark' }));
+setState({ theme: 'dark' });
 // localStorage['app-settings'] === '{"theme":"dark"}' (count 0 is the default)
 ```
 
@@ -305,7 +305,7 @@ const schema = {
 const [state, setState] = useSearchParamsState(schema);
 
 state.page; // 1, or 3 for ?page=3
-setState((prev) => ({ ...prev, page: 2 })); // URL becomes ?page=2
+setState({ page: 2 }); // URL becomes ?page=2
 ```
 
 - Query params that aren't in the schema are kept, as are the URL hash and `history.state`.
@@ -333,8 +333,8 @@ Fields that equal their default aren't written: they're removed from the URL or 
 ```ts
 const [state, setState] = useSearchParamsState(schema);
 
-setState((prev) => ({ ...prev, page: 2 })); // ?page=2
-setState((prev) => ({ ...prev, page: 1 })); // page=1 is the default: the param is removed
+setState({ page: 2 }); // ?page=2
+setState({ page: 1 }); // page=1 is the default: the param is removed
 ```
 
 Pass `omitDefaults: false` to write every field, e.g. when a server or analytics reads the URL with different defaults:
@@ -349,7 +349,7 @@ The option is available on every hook (`usePersistentState` takes it as the thir
 
 ## Non-hook Utilities
 
-Read or write the same backends outside React, e.g. in loaders, event handlers or tests. The examples use this schema:
+Read or write the same backends outside React, e.g. in loaders, event handlers or tests. The writers work like `setState`: they **merge** the given fields into what's stored, and take `replace: true` to replace it. The examples use this schema:
 
 ```ts
 const schema = {
@@ -500,8 +500,7 @@ function ProductList() {
   const [filters, setFilters] = useSearchParamsState(filtersSchema);
 
   // a new search starts from the first page
-  const search = (query: string) =>
-    setFilters((prev) => ({ ...prev, query, page: 1 }));
+  const search = (query: string) => setFilters({ query, page: 1 });
 
   // ...fetch with `filters`, e.g. `?query=shoes&sort=price&page=2`
 }
@@ -525,7 +524,6 @@ function SettingsForm() {
 
   const toggleDark = () =>
     setSettings((prev) => ({
-      ...prev,
       theme: prev.theme === 'dark' ? 'light' : 'dark',
     }));
 
@@ -550,9 +548,9 @@ function SignupWizard() {
     key: 'signup',
   });
 
-  const next = () => setForm((prev) => ({ ...prev, step: prev.step + 1 }));
+  const next = () => setForm((prev) => ({ step: prev.step + 1 }));
   // the defaults: step 1, everything else null
-  const reset = () => setForm({});
+  const reset = () => setForm({}, { replace: true });
 
   // ...
 }

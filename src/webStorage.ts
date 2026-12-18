@@ -3,12 +3,13 @@ import { useCallback, useState } from 'react';
 import { isBrowser } from './environment';
 import {
   DataType,
+  SetStateOptions,
   SchemaFromData,
   InferFromSchema,
   WriteOptions,
 } from './types';
 import { usePersistentState } from './usePersistentState';
-import { getValues, serialize } from './utils';
+import { getValues, serializeUpdate } from './utils';
 
 /*
  * Shared implementation of the Web Storage backends (localStorage and
@@ -201,11 +202,27 @@ export function getPersistedWebStorageValues<T extends object>(
   });
 }
 
+export type PersistWebStorageOptions = WebStorageOptions & SetStateOptions;
+
 export function persistWebStorageValues<T extends object>(
   area: WebStorageArea,
   schema: SchemaFromData<T>,
-  data: T,
-  { key, version, omitDefaults }: WebStorageOptions,
+  data: Partial<T>,
+  options: PersistWebStorageOptions,
 ) {
-  writeFields(area, key, serialize<T>(schema, data, { omitDefaults }), version);
+  // like the hook: the update is merged into the stored fields (only the
+  // schema's), unless it replaces them
+  const stored = options.replace ? {} : readFields(area, options) ?? {};
+  const current = Object.fromEntries(
+    Object.keys(schema)
+      .filter((field) => stored[field] !== null && stored[field] !== undefined)
+      .map((field) => [field, String(stored[field])]),
+  );
+
+  writeFields(
+    area,
+    options.key,
+    { ...current, ...serializeUpdate<T>(schema, data, options) },
+    options.version,
+  );
 }
